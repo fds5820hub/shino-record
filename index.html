@@ -30,6 +30,7 @@
 </head>
 <body>
 <div id="wrap">
+  <div id="version" style="position:fixed;right:10px;bottom:8px;font-size:13px;color:#778;background:rgba(255,255,255,.7);padding:2px 8px;border-radius:8px;z-index:9">config v?</div>
   <div id="hud"><span id="status">載入模型中…</span><span id="fps"></span><span id="gpu"></span></div>
   <div id="stage"><div id="subtitle"></div></div>
   <button id="record" disabled>開始錄影（10 秒）</button>
@@ -2439,7 +2440,13 @@ animate();
 
 async function init() {
   let cfg = null;
-  try { cfg = await loadConfig(); } catch (e) { /* fall back to embedded */ }
+  try {
+    cfg = await loadConfig();
+    document.getElementById('version').textContent = 'config v' + (cfg.version ?? '?');
+  } catch (e) {
+    document.getElementById('version').textContent = 'config 載入失敗';
+    statusEl.textContent = 'config 載入失敗（' + e.message + '），改用內嵌版';
+  }
   const loader = new GLTFLoader();
   loader.register((parser) => new VRMLoaderPlugin(parser));
   const gltf = await loader.loadAsync('model.vrm');
