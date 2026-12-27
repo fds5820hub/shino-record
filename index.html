@@ -2277,7 +2277,7 @@ const dir = new THREE.DirectionalLight(0xffffff, 1.6);
 dir.position.set(1.5, 2.5, 2.5);
 scene.add(dir);
 
-let vrm = null, bones = {}, audioCtx = null, audioBuffer = null;
+let vrm = null, bones = {}, audioCtx = null, audioBuffer = null, hipsBaseY = null;
 let playStartCtxTime = null, recording = false, lastT = performance.now();
 let fpsCount = 0, fpsWindowStart = performance.now(), fpsAvg = 0, fpsMin = 999;
 let recFpsFrames = 0, recFpsStart = 0;
@@ -2286,34 +2286,99 @@ function blinkValue(t) {
   const c = t % 2.8;
   return c > 0.14 ? 0 : Math.sin((c / 0.14) * Math.PI);
 }
+function smoothWindow(t, start, end, fade = 0.35) {
+  if (t < start || t > end) return 0;
+  return Math.min(1, (t - start) / fade, (end - t) / fade);
+}
+function nodBump(t, center) {
+  const d = (t - center) / 0.28;
+  return Math.exp(-d * d);
+}
+const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'];
+function setFingers(side, curl, indexCurl = null) {
+  for (const f of FINGERS) {
+    const c = (f === 'Index' && indexCurl !== null) ? indexCurl : curl;
+    const prox = bones[side + f + 'Proximal'];
+    const inter = bones[side + f + 'Intermediate'];
+    const dist = bones[side + f + 'Distal'];
+    if (prox) prox.rotation.x = c * 0.75;
+    if (inter) inter.rotation.x = c * 0.95;
+    if (dist) dist.rotation.x = c * 0.6;
+  }
+}
 function pose(t) {
   // t = audio time; negative during preroll/idle (use wall-ish idle phase).
   const idle = t < 0 ? performance.now() / 1000 : t;
-  const sway = Math.sin(idle * 1.4) * 0.02;
-  const waving = t >= 0 && t < 2.6;
-  const waveBlend = waving ? Math.min(1, t / 0.35, (2.6 - t) / 0.35) : 0;
-  if (bones.leftUpperArm) bones.leftUpperArm.rotation.z = 1.15 + sway;
-  if (bones.leftLowerArm) bones.leftLowerArm.rotation.z = 0.14;
+  const speaking = t >= 0.2 && t < 9.2;
+  const waveBlend = smoothWindow(t, 0, 2.6);
+  const emphasisBlend = smoothWindow(t, 3.4, 5.4, 0.45); // left hand gesture
+  const pointBlend = smoothWindow(t, 7.4, 9.4, 0.4);     // right index point
+
+  // 1) Breathing + body sway with speech rhythm
+  const breath = Math.sin(idle * 1.9);
+  if (bones.spine) {
+    bones.spine.rotation.x = breath * 0.022 + (speaking ? Math.sin(t * 2.6) * 0.008 : 0);
+    bones.spine.rotation.z = Math.sin(idle * 0.9) * 0.02;
+  }
+  if (bones.chest) bones.chest.rotation.x = breath * 0.03;
+  if (bones.upperChest) bones.upperChest.rotation.x = breath * 0.02;
+  if (bones.hips && hipsBaseY !== null) {
+    bones.hips.position.y = hipsBaseY + breath * 0.006 +
+      (speaking ? Math.abs(Math.sin(t * 2.6)) * 0.004 : 0);
+  }
+  const sway = Math.sin(idle * 1.4) * 0.03;
+
+  // 2) Arms: wave opening, left-hand emphasis, right index point at the punchline
+  if (bones.leftUpperArm) {
+    const down = 1.15 + sway;
+    const raised = 3.05 + Math.sin(t * 3.2) * 0.07;
+    bones.leftUpperArm.rotation.z = down + (raised - down) * emphasisBlend;
+  }
+  if (bones.leftLowerArm) {
+    const down = 0.14;
+    const bent = 0.75 + Math.sin(t * 3.2 + 0.5) * 0.12;
+    bones.leftLowerArm.rotation.z = down + (bent - down) * emphasisBlend;
+  }
   if (bones.rightUpperArm) {
     const down = -1.15 - sway;
-    const up = -2.55 + Math.sin(t * 7) * 0.08;
-    bones.rightUpperArm.rotation.z = down + (up - down) * waveBlend;
+    const wave = (window.__armz !== undefined ? window.__armz : -3.45) + Math.sin(t * 7) * 0.08;
+    const point = -3.2;
+    let z = down + (wave - down) * waveBlend;
+    z = z + (point - z) * pointBlend;
+    bones.rightUpperArm.rotation.z = z;
   }
   if (bones.rightLowerArm) {
     const down = -0.14;
-    const bent = -0.55 + Math.sin(t * 7 + 0.6) * 0.45;
-    bones.rightLowerArm.rotation.z = down + (bent - down) * waveBlend;
+    const wave = -0.55 + Math.sin(t * 7 + 0.6) * 0.45;
+    const point = -0.85 + Math.sin(t * 5) * 0.06;
+    let z = down + (wave - down) * waveBlend;
+    z = z + (point - z) * pointBlend;
+    bones.rightLowerArm.rotation.z = z;
   }
+  // Natural finger curl; open palm while waving/emphasizing, index point at punchline
+  setFingers('left', 0.38 - 0.28 * emphasisBlend);
+  setFingers('right', 0.38 - 0.3 * waveBlend + 0.62 * pointBlend,
+             0.38 - 0.3 * waveBlend - 0.33 * pointBlend);
+
+  // 3) Head: nods at phrase starts, gentle tilt, eyes on camera (lookAt set at load)
   if (bones.head) {
-    bones.head.rotation.y = Math.sin(idle * 0.7) * 0.06;
-    bones.head.rotation.z = Math.sin(idle * 0.9 + 1) * 0.03;
-    bones.head.rotation.x = Math.sin(idle * 1.8) * 0.02;
+    const nod = nodBump(t, 0.35) * 0.09 + nodBump(t, 3.25) * 0.09 +
+                nodBump(t, 7.55) * 0.11;
+    bones.head.rotation.x = nod + (speaking ? Math.sin(t * 2.6 + 0.4) * 0.022 : 0) +
+      breath * 0.008;
+    bones.head.rotation.y = Math.sin(idle * 0.7) * 0.05;
+    bones.head.rotation.z = Math.sin(idle * 0.55 + 1) * 0.055 +
+      pointBlend * 0.06;
   }
-  if (bones.spine) bones.spine.rotation.x = Math.sin(idle * 1.6) * 0.008;
+  if (bones.neck) bones.neck.rotation.z = Math.sin(idle * 0.55 + 1) * 0.025;
+
+  // 4) Expression follows the line: proud smile + smiling eyes at the punchline
   const em = vrm?.expressionManager;
   if (em) {
-    em.setValue('blink', blinkValue(idle));
-    em.setValue('happy', t > 7.4 ? 0.55 : 0.30);
+    em.setValue('blink', blinkValue(idle) * (1 - 0.6 * pointBlend));
+    const proud = smoothWindow(t, 7.4, 10, 0.5);
+    em.setValue('happy', 0.3 + 0.55 * proud);
+    em.setValue('relaxed', 0.5 * proud);
     const frames = TL.mouth.frames, scale = TL.mouth.scale;
     const names = TL.mouth.order;
     if (t >= 0) {
@@ -2321,7 +2386,7 @@ function pose(t) {
       const i = Math.floor(pos), f = pos - i;
       names.forEach((name, k) => {
         const v = frames[i][k] * (1 - f) + frames[i + 1][k] * f;
-        em.setValue(name, v * scale[name]);
+        em.setValue(name, v * scale[name] * (1 - 0.35 * proud));
       });
     } else {
       names.forEach((name) => em.setValue(name, 0));
@@ -2330,6 +2395,7 @@ function pose(t) {
   const sub = TL.subtitles.find((s) => t >= s.start && t < s.end);
   subtitleEl.textContent = sub ? sub.text : '';
 }
+
 
 function animate() {
   requestAnimationFrame(animate);
@@ -2347,7 +2413,8 @@ function animate() {
     fpsCount = 0; fpsWindowStart = now;
   }
   if (vrm) {
-    const t = playStartCtxTime === null ? -1 :
+    const t = window.__debugT !== undefined ? window.__debugT :
+      playStartCtxTime === null ? -1 :
       audioCtx.currentTime - playStartCtxTime;
     pose(t);
     vrm.update(dt);
@@ -2365,10 +2432,24 @@ async function init() {
   VRMUtils.rotateVRM0(vrm);
   vrm.scene.traverse((o) => { o.frustumCulled = false; });
   scene.add(vrm.scene);
-  for (const n of ['leftUpperArm','rightUpperArm','leftLowerArm',
-                   'rightLowerArm','head','spine']) {
-    bones[n] = vrm.humanoid.getNormalizedBoneNode(n);
+  const boneNames = ['leftUpperArm','rightUpperArm','leftLowerArm',
+    'rightLowerArm','head','neck','spine','chest','upperChest','hips'];
+  for (const side of ['left','right'])
+    for (const f of ['Thumb','Index','Middle','Ring','Little'])
+      for (const seg of ['Proximal','Intermediate','Distal'])
+        boneNames.push(side + f + seg);
+  for (const n of boneNames) bones[n] = vrm.humanoid.getNormalizedBoneNode(n);
+  if (bones.hips) hipsBaseY = bones.hips.position.y;
+  if (vrm.lookAt) {
+    const lookTarget = new THREE.Object3D();
+    lookTarget.position.copy(camera.position);
+    scene.add(lookTarget);
+    vrm.lookAt.target = lookTarget;
   }
+  const debugT = new URLSearchParams(location.search).get('t');
+  if (debugT !== null) window.__debugT = parseFloat(debugT);
+  const armz = new URLSearchParams(location.search).get('armz');
+  if (armz !== null) window.__armz = parseFloat(armz);
   audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   audioBuffer = await audioCtx.decodeAudioData(await (await fetch('demo-voice.mp3')).arrayBuffer());
   statusEl.textContent = '模型和音檔載入完成';
