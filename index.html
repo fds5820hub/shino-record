@@ -2230,7 +2230,22 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 
-const TL = JSON.parse(document.getElementById('timeline-json').textContent);
+let TL = JSON.parse(document.getElementById('timeline-json').textContent);
+let CFG = { gestures: { wave:[0,2.6], emphasis:[3.4,5.4], point:[7.4,9.4],
+                        proudStart:7.4, nods:[0.35,3.25,7.55] } };
+async function loadConfig() {
+  const param = new URLSearchParams(location.search).get('config');
+  const url = param || (location.hostname === '127.0.0.1' || location.hostname === 'localhost'
+    ? 'config.json'
+    : 'https://raw.githubusercontent.com/fds5820hub/shino-record/main/config.json');
+  const res = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(),
+                          { cache: 'no-store' });
+  if (!res.ok) throw new Error('config ' + res.status);
+  const cfg = await res.json();
+  if (cfg.timeline) TL = cfg.timeline;
+  if (cfg.gestures) CFG.gestures = cfg.gestures;
+  return cfg;
+}
 const statusEl = document.getElementById('status');
 const fpsEl = document.getElementById('fps');
 const recordBtn = document.getElementById('record');
@@ -2310,9 +2325,9 @@ function pose(t) {
   // t = audio time; negative during preroll/idle (use wall-ish idle phase).
   const idle = t < 0 ? performance.now() / 1000 : t;
   const speaking = t >= 0.2 && t < 9.2;
-  const waveBlend = smoothWindow(t, 0, 2.6);
-  const emphasisBlend = smoothWindow(t, 3.4, 5.4, 0.45); // left hand gesture
-  const pointBlend = smoothWindow(t, 7.4, 9.4, 0.4);     // right index point
+  const waveBlend = smoothWindow(t, CFG.gestures.wave[0], CFG.gestures.wave[1]);
+  const emphasisBlend = smoothWindow(t, CFG.gestures.emphasis[0], CFG.gestures.emphasis[1], 0.45);
+  const pointBlend = smoothWindow(t, CFG.gestures.point[0], CFG.gestures.point[1], 0.4);
 
   // 1) Breathing + body sway with speech rhythm
   const breath = Math.sin(idle * 1.9);
@@ -2362,8 +2377,7 @@ function pose(t) {
 
   // 3) Head: nods at phrase starts, gentle tilt, eyes on camera (lookAt set at load)
   if (bones.head) {
-    const nod = nodBump(t, 0.35) * 0.09 + nodBump(t, 3.25) * 0.09 +
-                nodBump(t, 7.55) * 0.11;
+    const nod = CFG.gestures.nods.reduce((a, c) => a + nodBump(t, c) * 0.1, 0);
     bones.head.rotation.x = nod + (speaking ? Math.sin(t * 2.6 + 0.4) * 0.022 : 0) +
       breath * 0.008;
     bones.head.rotation.y = Math.sin(idle * 0.7) * 0.05;
@@ -2376,7 +2390,7 @@ function pose(t) {
   const em = vrm?.expressionManager;
   if (em) {
     em.setValue('blink', blinkValue(idle) * (1 - 0.6 * pointBlend));
-    const proud = smoothWindow(t, 7.4, 10, 0.5);
+    const proud = smoothWindow(t, CFG.gestures.proudStart, TL.duration || 10, 0.5);
     em.setValue('happy', 0.3 + 0.55 * proud);
     em.setValue('relaxed', 0.5 * proud);
     const frames = TL.mouth.frames, scale = TL.mouth.scale;
@@ -2424,6 +2438,8 @@ function animate() {
 animate();
 
 async function init() {
+  let cfg = null;
+  try { cfg = await loadConfig(); } catch (e) { /* fall back to embedded */ }
   const loader = new GLTFLoader();
   loader.register((parser) => new VRMLoaderPlugin(parser));
   const gltf = await loader.loadAsync('model.vrm');
@@ -2451,7 +2467,14 @@ async function init() {
   const armz = new URLSearchParams(location.search).get('armz');
   if (armz !== null) window.__armz = parseFloat(armz);
   audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  audioBuffer = await audioCtx.decodeAudioData(await (await fetch('demo-voice.mp3')).arrayBuffer());
+  if (cfg && cfg.audioB64) {
+    const bin = atob(cfg.audioB64);
+    const buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    audioBuffer = await audioCtx.decodeAudioData(buf.buffer);
+  } else {
+    audioBuffer = await audioCtx.decodeAudioData(await (await fetch('demo-voice.mp3')).arrayBuffer());
+  }
   statusEl.textContent = '模型和音檔載入完成';
   recordBtn.disabled = false;
   window.__ready = true;
