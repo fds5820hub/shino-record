@@ -2291,7 +2291,8 @@ const scene = new THREE.Scene();
   scene.background = tex;
 }
 const camera = new THREE.PerspectiveCamera(30, 720 / 960, 0.1, 50);
-camera.position.set(0, 1.28, 2.6);
+const __q = new URLSearchParams(location.search);
+if (__q.get('side')) camera.position.set(2.6 * parseFloat(__q.get('side')), 1.28, 0); else camera.position.set(0, 1.28, 2.6);
 camera.lookAt(0, 1.06, 0);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7f95, 1.1));
 const dir = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -2323,9 +2324,9 @@ function setFingers(side, curl, indexCurl = null) {
     const prox = bones[side + f + 'Proximal'];
     const inter = bones[side + f + 'Intermediate'];
     const dist = bones[side + f + 'Distal'];
-    if (prox) prox.rotation.x = c * 0.75;
-    if (inter) inter.rotation.x = c * 0.95;
-    if (dist) dist.rotation.x = c * 0.6;
+    if (prox) prox.rotation.x = c * 0.75 * (window.__curlsign ?? 1);
+    if (inter) inter.rotation.x = c * 0.95 * (window.__curlsign ?? 1);
+    if (dist) dist.rotation.x = c * 0.6 * (window.__curlsign ?? 1);
   }
 }
 function pose(t) {
@@ -2355,11 +2356,13 @@ function pose(t) {
     const down = 1.15 + sway;
     const raised = 3.05 + Math.sin(t * 3.2) * 0.07;
     bones.leftUpperArm.rotation.z = down + (raised - down) * emphasisBlend;
+    bones.leftUpperArm.rotation.x = (window.__armx ?? CFG.params.armForward ?? -0.4) * emphasisBlend;
   }
   if (bones.leftLowerArm) {
     const down = 0.14;
     const bent = 0.75 + Math.sin(t * 3.2 + 0.5) * 0.12;
     bones.leftLowerArm.rotation.z = down + (bent - down) * emphasisBlend;
+    bones.leftLowerArm.rotation.x = (window.__army ?? 0) * emphasisBlend;
   }
   if (bones.rightUpperArm) {
     const down = -1.15 - sway;
@@ -2368,6 +2371,7 @@ function pose(t) {
     let z = down + (wave - down) * waveBlend;
     z = z + (point - z) * pointBlend;
     bones.rightUpperArm.rotation.z = z;
+    bones.rightUpperArm.rotation.x = (window.__armx ?? CFG.params.armForward ?? -0.4) * Math.max(waveBlend, pointBlend);
   }
   if (bones.rightLowerArm) {
     const down = -0.14;
@@ -2376,6 +2380,7 @@ function pose(t) {
     let z = down + (wave - down) * waveBlend;
     z = z + (point - z) * pointBlend;
     bones.rightLowerArm.rotation.z = z;
+    bones.rightLowerArm.rotation.x = (window.__army ?? 0) * Math.max(waveBlend, pointBlend);
   }
   // Natural finger curl; open palm while waving/emphasizing, index point at punchline
   setFingers('left', 0.38 - 0.28 * emphasisBlend);
@@ -2449,7 +2454,28 @@ function animate() {
       }
       mixer.update(0);
     }
+    // Guard: raised hand must stay in front of chest plane (z >= chest z)
+    if (bones.chest) {
+      const cv = new THREE.Vector3(); bones.chest.getWorldPosition(cv);
+      for (const [hand, upper] of [[bones.leftHand, bones.leftUpperArm], [bones.rightHand, bones.rightUpperArm]]) {
+        if (!hand || !upper) continue;
+        const hv = new THREE.Vector3();
+        for (let i = 0; i < 12; i++) {
+          vrm.scene.updateMatrixWorld(true);
+          hand.getWorldPosition(hv);
+          if (hv.y < cv.y + 0.15 || hv.z >= cv.z + 0.01) break;
+          upper.rotation.x -= 0.05;
+        }
+      }
+    }
     vrm.update(dt);
+    if (bones.leftHand && bones.chest) {
+      const v = new THREE.Vector3(), c = new THREE.Vector3(), r = new THREE.Vector3();
+      bones.leftHand.getWorldPosition(v); bones.chest.getWorldPosition(c); bones.rightHand.getWorldPosition(r);
+      window.__dbg = {leftHand:[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)],
+        rightHand:[+r.x.toFixed(3),+r.y.toFixed(3),+r.z.toFixed(3)],
+        chest:[+c.x.toFixed(3),+c.y.toFixed(3),+c.z.toFixed(3)]};
+    }
     renderer.render(scene, camera);
   }
 }
@@ -2474,7 +2500,7 @@ async function init() {
   vrm.scene.traverse((o) => { o.frustumCulled = false; });
   scene.add(vrm.scene);
   const boneNames = ['leftUpperArm','rightUpperArm','leftLowerArm',
-    'rightLowerArm','head','neck','spine','chest','upperChest','hips'];
+    'rightLowerArm','leftHand','rightHand','head','neck','spine','chest','upperChest','hips'];
   for (const side of ['left','right'])
     for (const f of ['Thumb','Index','Middle','Ring','Little'])
       for (const seg of ['Proximal','Intermediate','Distal'])
@@ -2491,6 +2517,7 @@ async function init() {
   if (debugT !== null) window.__debugT = parseFloat(debugT);
   const armz = new URLSearchParams(location.search).get('armz');
   if (armz !== null) window.__armz = parseFloat(armz);
+  for (const k of ['armx','army','curlsign']) { const v = new URLSearchParams(location.search).get(k); if (v !== null) window['__'+k] = parseFloat(v); }
   // Level-2: external .vrma clips listed in config.animations
   if (CFG.animations.length) {
     mixer = new THREE.AnimationMixer(vrm.scene);
