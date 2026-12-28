@@ -35,6 +35,7 @@
   <div id="hud"><span id="status">載入模型中…</span><span id="fps"></span><span id="gpu"></span></div>
   <div id="stage"><div id="subtitle"></div></div>
   <button id="record" disabled>開始錄影（10 秒）</button>
+  <label style="display:block;margin:8px auto;text-align:center;font-size:15px">本機動作檔（.vrma，不上傳）：<input id="vrmaFile" type="file" accept=".vrma"></label>
   <div id="result"></div>
   <a id="download" download="shino-phone-demo.webm">下載 WebM</a>
 </div>
@@ -2556,6 +2557,24 @@ async function init() {
   } else {
     audioBuffer = await audioCtx.decodeAudioData(await (await fetch('demo-voice.mp3')).arrayBuffer());
   }
+  document.getElementById('vrmaFile').addEventListener('change', async (ev) => {
+    const f = ev.target.files[0];
+    if (!f) return;
+    try {
+      statusEl.textContent = '載入本機動作檔 ' + f.name + ' …';
+      const ag = await loader.parseAsync(await f.arrayBuffer(), '');
+      const clip = createVRMAnimationClip(ag.userData.vrmAnimations[0], vrm);
+      if (!mixer) mixer = new THREE.AnimationMixer(vrm.scene);
+      for (const c of clipActions) c.action.stop();
+      clipActions.length = 0;
+      const action = mixer.clipAction(clip);
+      action.play(); action.paused = true; action.weight = 0;
+      clipActions.push({ action, start: 0, duration: TL.duration || 10, weight: 1, loop: false });
+      statusEl.textContent = '本機動作檔已載入：' + f.name + '（' + clip.duration.toFixed(1) + ' 秒），按錄影';
+    } catch (e) {
+      statusEl.textContent = '本機動作檔載入失敗：' + e.message;
+    }
+  });
   statusEl.textContent = '模型和音檔載入完成';
   recordBtn.disabled = false;
   window.__ready = true;
