@@ -2441,7 +2441,8 @@ function pose(t) {
     }
   }
   const sub = TL.subtitles.find((s) => t >= s.start && t < s.end);
-  subtitleEl.textContent = sub ? sub.text : '';
+  const subText = sub ? sub.text : '';
+  if (subtitleEl.textContent !== subText) subtitleEl.textContent = subText;
 }
 
 
@@ -2482,6 +2483,7 @@ function animate() {
       for (const c of clipActions) {
         const local = t - c.start;
         const active = local >= 0 && (c.loop || local <= c.duration);
+        c.action.enabled = active;
         c.action.weight = active ? c.weight *
           Math.min(1, local / 0.3, c.loop ? 1 : (c.duration - local) / 0.3) : 0;
         if (active) {
@@ -2492,28 +2494,28 @@ function animate() {
       }
       mixer.update(0);
     }
-    // Guard: raised hand must stay in front of chest plane (z >= chest z)
+    // Guard: raised hand must stay in front of chest plane (z >= chest z).
+    // Same clamp as before, but one scene matrix update per pass shared by
+    // all four limbs (was one full update per limb per iteration).
     if (bones.chest) {
       const cv = new THREE.Vector3(); bones.chest.getWorldPosition(cv);
-      for (const [hand, upper] of [[bones.leftHand, bones.leftUpperArm], [bones.rightHand, bones.rightUpperArm], [bones.leftLowerArm, bones.leftUpperArm], [bones.rightLowerArm, bones.rightUpperArm]]) {
-        if (!hand || !upper) continue;
-        const hv = new THREE.Vector3();
-        for (let i = 0; i < 12; i++) {
-          vrm.scene.updateMatrixWorld(true);
+      const limbs = [[bones.leftHand, bones.leftUpperArm], [bones.rightHand, bones.rightUpperArm], [bones.leftLowerArm, bones.leftUpperArm], [bones.rightLowerArm, bones.rightUpperArm]]
+        .filter(([hand, upper]) => hand && upper);
+      const hv = new THREE.Vector3();
+      for (let i = 0; i < 12; i++) {
+        vrm.scene.updateMatrixWorld(true);
+        const adjusted = new Set();
+        for (const [hand, upper] of limbs) {
           hand.getWorldPosition(hv);
-          if (hv.y < cv.y + 0.15 || hv.z >= cv.z + 0.01) break;
-          upper.rotation.x -= 0.05;
+          if (hv.y >= cv.y + 0.15 && hv.z < cv.z + 0.01 && !adjusted.has(upper)) {
+            upper.rotation.x -= 0.05;
+            adjusted.add(upper);
+          }
         }
+        if (!adjusted.size) break;
       }
     }
     vrm.update(dt);
-    if (bones.leftHand && bones.chest) {
-      const v = new THREE.Vector3(), c = new THREE.Vector3(), r = new THREE.Vector3();
-      bones.leftHand.getWorldPosition(v); bones.chest.getWorldPosition(c); bones.rightHand.getWorldPosition(r); const le=new THREE.Vector3(),re=new THREE.Vector3(); bones.leftLowerArm.getWorldPosition(le); bones.rightLowerArm.getWorldPosition(re); window.__elbows={left:[+le.x.toFixed(3),+le.y.toFixed(3),+le.z.toFixed(3)],right:[+re.x.toFixed(3),+re.y.toFixed(3),+re.z.toFixed(3)]};
-      window.__dbg = {leftHand:[+v.x.toFixed(3),+v.y.toFixed(3),+v.z.toFixed(3)],
-        rightHand:[+r.x.toFixed(3),+r.y.toFixed(3),+r.z.toFixed(3)],
-        chest:[+c.x.toFixed(3),+c.y.toFixed(3),+c.z.toFixed(3)]};
-    }
     renderer.render(scene, camera);
   }
 }
