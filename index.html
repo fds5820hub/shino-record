@@ -2251,6 +2251,8 @@ async function loadConfig() {
   if (cfg.gestures) CFG.gestures = cfg.gestures;
   if (cfg.params) CFG.params = { ...CFG.params, ...cfg.params };
   if (cfg.animations) CFG.animations = cfg.animations;
+  if (cfg.camera) CFG.camera = cfg.camera;
+  if (cfg.expressions) CFG.expressions = cfg.expressions;
   return cfg;
 }
 const statusEl = document.getElementById('status');
@@ -2414,8 +2416,17 @@ function pose(t) {
   if (em) {
     em.setValue('blink', blinkValue(idle) * (1 - 0.6 * pointBlend));
     const proud = smoothWindow(t, CFG.gestures.proudStart, TL.duration || 10, 0.5);
-    em.setValue('happy', 0.3 + 0.55 * proud);
-    em.setValue('relaxed', 0.5 * proud);
+    if (CFG.expressions && CFG.expressions.length) {
+      const vals = {};
+      for (const s of CFG.expressions)
+        vals[s.name] = Math.max(vals[s.name] || 0,
+          (s.value ?? 1) * smoothWindow(t, s.start, s.end, s.fade ?? 0.4));
+      for (const n of ['happy','relaxed','surprised','sad','angry'])
+        em.setValue(n, vals[n] || 0);
+    } else {
+      em.setValue('happy', 0.3 + 0.55 * proud);
+      em.setValue('relaxed', 0.5 * proud);
+    }
     const frames = TL.mouth.frames, scale = TL.mouth.scale;
     const names = TL.mouth.order;
     if (t >= 0) {
@@ -2454,14 +2465,30 @@ function animate() {
       playStartCtxTime === null ? -1 :
       audioCtx.currentTime - playStartCtxTime;
     pose(t);
+    if (CFG.camera && CFG.camera.length && t >= 0) {
+      const ks = CFG.camera;
+      let a = ks[0], b = ks[ks.length - 1];
+      for (let i = 0; i < ks.length - 1; i++)
+        if (t >= ks[i].t && t <= ks[i + 1].t) { a = ks[i]; b = ks[i + 1]; break; }
+      if (t < ks[0].t) { a = b = ks[0]; }
+      const span = Math.max(0.001, b.t - a.t);
+      let f = Math.min(1, Math.max(0, (t - a.t) / span));
+      f = f * f * (3 - 2 * f);
+      const lerp3 = (u, v) => u.map((x, i) => x + ((v ? v[i] : x) - x) * f);
+      camera.position.set(...lerp3(a.pos, b.pos));
+      camera.lookAt(...lerp3(a.look || [0, 1.06, 0], b.look || a.look || [0, 1.06, 0]));
+    }
     if (mixer) {
       for (const c of clipActions) {
         const local = t - c.start;
         const active = local >= 0 && (c.loop || local <= c.duration);
         c.action.weight = active ? c.weight *
           Math.min(1, local / 0.3, c.loop ? 1 : (c.duration - local) / 0.3) : 0;
-        if (active) c.action.time = c.loop ? local % c.duration
-                                           : Math.min(local, c.duration);
+        if (active) {
+          const ct = (c.offset || 0) + local * (c.speed || 1);
+          c.action.time = c.loop ? ct % (c.clipDur || c.duration)
+                                 : Math.min(ct, c.clipDur || c.duration);
+        }
       }
       mixer.update(0);
     }
@@ -2542,7 +2569,9 @@ async function init() {
         action.play(); action.paused = true; action.weight = 0;
         clipActions.push({ action, start: a.start || 0,
                            duration: a.duration || clip.duration,
-                           weight: a.weight ?? 1, loop: !!a.loop });
+                           weight: a.weight ?? 1, loop: !!a.loop,
+                           offset: a.offset || 0, speed: a.speed || 1,
+                           clipDur: clip.duration });
       } catch (e) {
         statusEl.textContent = '動作檔載入失敗（' + (a.file || a.url) + '）：' + e.message;
       }
@@ -2569,7 +2598,7 @@ async function init() {
       clipActions.length = 0;
       const action = mixer.clipAction(clip);
       action.play(); action.paused = true; action.weight = 0;
-      clipActions.push({ action, start: 0, duration: TL.duration || 10, weight: 1, loop: false });
+      clipActions.push({ action, start: 0, duration: TL.duration || 10, weight: 1, loop: false, offset: 0, speed: 1, clipDur: clip.duration });
       statusEl.textContent = '本機動作檔已載入：' + f.name + '（' + clip.duration.toFixed(1) + ' 秒），按錄影';
     } catch (e) {
       statusEl.textContent = '本機動作檔載入失敗：' + e.message;
