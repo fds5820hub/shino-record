@@ -2319,14 +2319,22 @@ function nodBump(t, center) {
 }
 const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'];
 function setFingers(side, curl, indexCurl = null) {
+  // DingMu measured 2026-12-28: finger bend axis is Z, mirrored by side
+  // (left +, right -). X is twist, Y is spread. Thumb normalized bones are
+  // Metacarpal/Proximal/Distal (no Intermediate). curl 0..1 = fraction of
+  // fist angles 80/90/60 deg; natural ~0.16, wave open ~0.04, point ~0.95.
+  const sign = side === 'left' ? 1 : -1;
+  const D = Math.PI / 180;
   for (const f of FINGERS) {
     const c = (f === 'Index' && indexCurl !== null) ? indexCurl : curl;
-    const prox = bones[side + f + 'Proximal'];
-    const inter = bones[side + f + 'Intermediate'];
+    const thumb = f === 'Thumb';
+    const prox = bones[side + f + (thumb ? 'Metacarpal' : 'Proximal')];
+    const inter = bones[side + f + (thumb ? 'Proximal' : 'Intermediate')];
     const dist = bones[side + f + 'Distal'];
-    if (prox) prox.rotation.x = c * 0.75 * (window.__curlsign ?? 1);
-    if (inter) inter.rotation.x = c * 0.95 * (window.__curlsign ?? 1);
-    if (dist) dist.rotation.x = c * 0.6 * (window.__curlsign ?? 1);
+    const a = thumb ? [25, 35, 25] : [80, 90, 60];
+    if (prox) prox.rotation.z = sign * c * a[0] * D;
+    if (inter) inter.rotation.z = sign * c * a[1] * D;
+    if (dist) dist.rotation.z = sign * c * a[2] * D;
   }
 }
 function pose(t) {
@@ -2385,9 +2393,9 @@ function pose(t) {
     
   }
   // Natural finger curl; open palm while waving/emphasizing, index point at punchline
-  setFingers('left', 0.38 - 0.28 * emphasisBlend);
-  setFingers('right', 0.38 - 0.3 * waveBlend + 0.62 * pointBlend,
-             0.38 - 0.3 * waveBlend - 0.33 * pointBlend);
+  setFingers('left', 0.16 - 0.12 * emphasisBlend);
+  setFingers('right', 0.16 - 0.12 * waveBlend + 0.79 * pointBlend,
+             0.16 - 0.12 * waveBlend - 0.16 * pointBlend);
 
   // 3) Head: nods at phrase starts, gentle tilt, eyes on camera (lookAt set at load)
   if (bones.head) {
