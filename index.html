@@ -2354,7 +2354,7 @@ function pose(t) {
   // 2) Arms: wave opening, left-hand emphasis, right index point at the punchline
   if (bones.leftUpperArm) {
     const down = 1.15 + sway;
-    const raised = 3.05 + Math.sin(t * 3.2) * 0.07;
+    const raised = 2.85 + Math.sin(t * 3.2) * 0.07;
     bones.leftUpperArm.rotation.z = down + (raised - down) * emphasisBlend;
     bones.leftUpperArm.rotation.x = (window.__armx ?? CFG.params.armForward ?? -0.4) * emphasisBlend;
     bones.leftUpperArm.rotation.y = (window.__army ?? CFG.params.armYaw ?? 0.3) * emphasisBlend;
@@ -2367,8 +2367,8 @@ function pose(t) {
   }
   if (bones.rightUpperArm) {
     const down = -1.15 - sway;
-    const wave = (window.__armz !== undefined ? window.__armz : (CFG.params.waveHeight ?? -3.45)) + Math.sin(t * (CFG.params.waveSpeed ?? 7)) * 0.08;
-    const point = -3.2;
+    const wave = (window.__armz !== undefined ? window.__armz : (CFG.params.waveHeight ?? -2.9)) + Math.sin(t * (CFG.params.waveSpeed ?? 7)) * 0.08;
+    const point = -2.85;
     let z = down + (wave - down) * waveBlend;
     z = z + (point - z) * pointBlend;
     bones.rightUpperArm.rotation.z = z;
