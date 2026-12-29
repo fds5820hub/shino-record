@@ -114,7 +114,7 @@ async function buildScene(name){
     disc.position.y=-.03; sceneGroup.add(disc); return;
   }
   const g=await loader.loadAsync('scene-'+name+'.glb');
-  sceneGroup.add(g.scene);
+  g.scene.position.z=-1.2; g.scene.scale.setScalar(.85); sceneGroup.add(g.scene);
 }
 for(const [name,label] of [['none','空白'],['forest','森林'],['room','房間'],['city','城市']]){
   const b=document.createElement('button'); b.className='cam'; b.textContent=label;
