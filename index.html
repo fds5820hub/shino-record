@@ -35,7 +35,7 @@
   <div id="hud"><span id="status">載入模型中…</span><span id="fps"></span><span id="gpu"></span></div>
   <div id="stage"><div id="subtitle"></div></div>
   <button id="record" disabled>開始錄影（10 秒）</button>
-  <label style="display:block;margin:8px auto;text-align:center;font-size:15px">本機動作檔（.vrma，不上傳）：<input id="vrmaFile" type="file" accept=".vrma"></label>
+  <label style="display:block;margin:8px auto;text-align:center;font-size:15px">本機動作檔（.vrma，不上傳）：<input id="vrmaFile" type="file" accept=".vrma" multiple></label>
   <div id="result"></div>
   <a id="download" download="shino-phone-demo.webm">下載 WebM</a>
 </div>
@@ -2251,6 +2251,7 @@ async function loadConfig() {
   if (cfg.gestures) CFG.gestures = cfg.gestures;
   if (cfg.params) CFG.params = { ...CFG.params, ...cfg.params };
   if (cfg.animations) CFG.animations = cfg.animations;
+  if (cfg.localAnimations) CFG.localAnimations = cfg.localAnimations;
   if (cfg.camera) CFG.camera = cfg.camera;
   if (cfg.expressions) CFG.expressions = cfg.expressions;
   return cfg;
@@ -2589,19 +2590,31 @@ async function init() {
     audioBuffer = await audioCtx.decodeAudioData(await (await fetch('demo-voice.mp3')).arrayBuffer());
   }
   document.getElementById('vrmaFile').addEventListener('change', async (ev) => {
-    const f = ev.target.files[0];
-    if (!f) return;
+    const files = [...ev.target.files];
+    if (!files.length) return;
     try {
-      statusEl.textContent = '載入本機動作檔 ' + f.name + ' …';
-      const ag = await loader.parseAsync(await f.arrayBuffer(), '');
-      const clip = createVRMAnimationClip(ag.userData.vrmAnimations[0], vrm);
+      const sched = CFG.localAnimations || [];
+      const byName = new Map(sched.map((a) => [a.file, a]));
       if (!mixer) mixer = new THREE.AnimationMixer(vrm.scene);
       for (const c of clipActions) c.action.stop();
       clipActions.length = 0;
-      const action = mixer.clipAction(clip);
-      action.play(); action.paused = true; action.weight = 0;
-      clipActions.push({ action, start: 0, duration: TL.duration || 10, weight: 1, loop: false, offset: 0, speed: 1, clipDur: clip.duration });
-      statusEl.textContent = '本機動作檔已載入：' + f.name + '（' + clip.duration.toFixed(1) + ' 秒），按錄影';
+      let seq = 0, matched = 0;
+      for (const f of files) {
+        statusEl.textContent = '載入本機動作檔 ' + f.name + ' …';
+        const ag = await loader.parseAsync(await f.arrayBuffer(), '');
+        const clip = createVRMAnimationClip(ag.userData.vrmAnimations[0], vrm);
+        const a = byName.get(f.name);
+        const action = mixer.clipAction(clip);
+        action.play(); action.paused = true; action.weight = 0;
+        clipActions.push({ action, start: a ? a.start : seq,
+          duration: a ? a.duration : clip.duration, weight: 1, loop: false,
+          offset: 0, speed: 1, clipDur: clip.duration });
+        if (a) matched++; else seq += clip.duration;
+      }
+      const missing = sched.filter((a) => !files.some((f) => f.name === a.file)).map((a) => a.file);
+      statusEl.textContent = '本機動作檔已載入 ' + files.length + ' 支（對應排程 ' +
+        matched + '/' + sched.length + '），總長 ' + (TL.duration || 0).toFixed(1) +
+        ' 秒' + (missing.length ? '，缺：' + missing.join(', ') : '，齊全') + '，按錄影';
     } catch (e) {
       statusEl.textContent = '本機動作檔載入失敗：' + e.message;
     }
