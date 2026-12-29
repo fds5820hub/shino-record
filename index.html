@@ -2260,6 +2260,7 @@ async function loadConfig() {
   if (cfg.localAnimations) CFG.localAnimations = cfg.localAnimations;
   if (cfg.camera) CFG.camera = cfg.camera;
   if (cfg.expressions) CFG.expressions = cfg.expressions;
+  if (cfg.segments) CFG.segments = cfg.segments;
   return cfg;
 }
 const statusEl = document.getElementById('status');
@@ -2273,7 +2274,10 @@ let localClipsReady = false;
 function updateRecordBtn() {
   const secs = audioBuffer ? audioBuffer.duration : (TL.duration || 0);
   const need = (CFG.localAnimations || []).length;
-  recordBtn.textContent = '開始錄影（' + Math.round(secs) + ' 秒）' +
+  const segText = CFG.segments && CFG.segments.length
+    ? '開始分段錄影（' + CFG.segments.length + ' 段，共 ' + Math.round(TL.duration || secs) + ' 秒）'
+    : '開始錄影（' + Math.round(secs) + ' 秒）';
+  recordBtn.textContent = segText +
     (need && !localClipsReady ? '—先選 ' + need + ' 支動作檔' : '');
   recordBtn.disabled = !audioBuffer || (need > 0 && !localClipsReady);
 }
@@ -2320,6 +2324,7 @@ scene.add(dir);
 
 let vrm = null, bones = {}, audioCtx = null, audioBuffer = null, hipsBaseY = null;
 let playStartCtxTime = null, recording = false, lastT = performance.now();
+let segmentOffset = 0;
 let mixer = null; const clipActions = [];
 let fpsCount = 0, fpsWindowStart = performance.now(), fpsAvg = 0, fpsMin = 999;
 let recFpsFrames = 0, recFpsStart = 0;
@@ -2478,9 +2483,10 @@ function animate() {
     fpsCount = 0; fpsWindowStart = now;
   }
   if (vrm) {
-    const t = window.__debugT !== undefined ? window.__debugT :
-      playStartCtxTime === null ? -1 :
+    const elapsed = playStartCtxTime === null ? -1 :
       audioCtx.currentTime - playStartCtxTime;
+    const t = window.__debugT !== undefined ? window.__debugT :
+      elapsed < 0 ? -1 : segmentOffset + elapsed;
     pose(t);
     if (CFG.camera && CFG.camera.length && t >= 0) {
       const ks = CFG.camera;
@@ -2711,83 +2717,95 @@ init().catch((e) => {
 });
 
 recordBtn.addEventListener('click', async () => {
+  const segments = (CFG.segments && CFG.segments.length)
+    ? CFG.segments
+    : [{ label: 'full', start: 0, end: TL.duration || audioBuffer.duration }];
+  const logs = [];
+  window.__segments = [];
   try {
     recordBtn.disabled = true;
-    resultEl.textContent = '錄影中…';
     downloadEl.style.display = 'none';
     await audioCtx.resume();
-    const streamDest = audioCtx.createMediaStreamDestination();
-    const canvasStream = renderer.domElement.captureStream(30);
-    const stream = new MediaStream([
-      ...canvasStream.getVideoTracks(), ...streamDest.stream.getAudioTracks()]);
-    const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus',
-                  'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
-    const recorder = new MediaRecorder(stream, {
-      mimeType: mime, videoBitsPerSecond: 8_000_000 });
-    const chunks = [];
-    recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-    const stopped = new Promise((r) => { recorder.onstop = r; });
-    recording = true; recFpsFrames = 0; recFpsStart = performance.now();
-    recorder.start(250);
-    const src = audioCtx.createBufferSource();
-    src.buffer = audioBuffer;
-    src.connect(audioCtx.destination);
-    src.connect(streamDest);
-    playStartCtxTime = audioCtx.currentTime + 0.5;
-    src.start(playStartCtxTime);
-    await new Promise((r) => { src.onended = r; });
-    await new Promise((r) => setTimeout(r, 250));
-    recorder.stop();
-    await stopped;
-    recording = false;
-    playStartCtxTime = null;
-    const blob = new Blob(chunks, { type: 'video/webm' });
-    const url = URL.createObjectURL(blob);
-    const now = new Date();
-    const pad2 = (n) => String(n).padStart(2, '0');
-    const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}` +
-      `-${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
-    const fileName = `shino-record-${stamp}.webm`;
-    downloadEl.href = url;
-    downloadEl.download = fileName;
-    downloadEl.style.display = 'inline-block';
-    const shareEl = document.getElementById('share');
-    const previewEl = document.getElementById('preview');
-    previewEl.src = url; previewEl.style.display = 'block';
-    document.getElementById('saveHint').style.display = 'block';
-    shareEl.style.display = 'block';
-    shareEl.onclick = async () => {
-      const file = new File([blob], fileName, { type: 'video/webm' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: 'Shino 錄影' }); } catch (e) {}
-      } else {
-        resultEl.textContent += '\n此瀏覽器不支援分享檔案，請長按影片預覽儲存。';
-      }
-    };
-    const recSecs = (performance.now() - recFpsStart) / 1000;
-    const dur = await new Promise((resolve) => {
-      const v = document.createElement('video');
-      v.preload = 'metadata'; v.src = url;
-      v.onloadedmetadata = () => {
-        if (isFinite(v.duration)) resolve(v.duration);
-        else {
-          v.currentTime = 1e10;
-          v.ondurationchange = () => resolve(v.duration);
-          setTimeout(() => resolve(NaN), 3000);
+    for (let i = 0; i < segments.length; i++) {
+      const seg = segments[i];
+      const segDur = seg.end - seg.start;
+      segmentOffset = seg.start;
+      resultEl.textContent = `分段錄影中 ${i + 1}/${segments.length}（動作 ${seg.label}，${segDur.toFixed(1)} 秒）…\n` + logs.join('\n');
+      const streamDest = audioCtx.createMediaStreamDestination();
+      const canvasStream = renderer.domElement.captureStream(30);
+      const stream = new MediaStream([
+        ...canvasStream.getVideoTracks(), ...streamDest.stream.getAudioTracks()]);
+      const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus',
+                    'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+      const recorder = new MediaRecorder(stream, {
+        mimeType: mime, videoBitsPerSecond: 8_000_000 });
+      const chunks = [];
+      recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      const stopped = new Promise((r) => { recorder.onstop = r; });
+      recording = true; recFpsFrames = 0; recFpsStart = performance.now();
+      recorder.start(250);
+      const src = audioCtx.createBufferSource();
+      src.buffer = audioBuffer;
+      src.connect(audioCtx.destination);
+      src.connect(streamDest);
+      playStartCtxTime = audioCtx.currentTime + 0.5;
+      src.start(playStartCtxTime, seg.start, segDur + 0.25);
+      await new Promise((r) => { src.onended = r; });
+      await new Promise((r) => setTimeout(r, 250));
+      recorder.stop();
+      await stopped;
+      recording = false;
+      playStartCtxTime = null;
+      const blob = new Blob(chunks, { type: 'video/webm' });
+      const url = URL.createObjectURL(blob);
+      const now = new Date();
+      const pad2 = (n) => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}` +
+        `-${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
+      const fileName = segments.length > 1
+        ? `shino-seg${pad2(i + 1)}-${seg.label}-${stamp}.webm`
+        : `shino-record-${stamp}.webm`;
+      downloadEl.href = url;
+      downloadEl.download = fileName;
+      downloadEl.style.display = 'inline-block';
+      const shareEl = document.getElementById('share');
+      const previewEl = document.getElementById('preview');
+      previewEl.src = url; previewEl.style.display = 'block';
+      document.getElementById('saveHint').style.display = 'block';
+      shareEl.style.display = 'block';
+      shareEl.onclick = async () => {
+        const file = new File([blob], fileName, { type: 'video/webm' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ files: [file], title: 'Shino 錄影' }); } catch (e) {}
+        } else {
+          resultEl.textContent += '\n此瀏覽器不支援分享檔案，請長按影片預覽儲存。';
         }
       };
-      v.onerror = () => resolve(NaN);
-    });
-    resultEl.textContent =
-      `錄影完成\n檔名：${fileName}\nWebM 長度：${isFinite(dur) ? dur.toFixed(1) : '讀不到'} 秒\n` +
-      `音軌：有（${stream.getAudioTracks().length} 軌）\n` +
-      `檔案大小：${(blob.size / 1048576).toFixed(2)} MB\n` +
-      `錄製平均 FPS：${(recFpsFrames / recSecs).toFixed(1)}\n格式：${mime}，8 Mbps`;
-    window.__recorded = { size: blob.size, duration: dur };
+      const recSecs = (performance.now() - recFpsStart) / 1000;
+      const fps = recFpsFrames / recSecs;
+      const info = { index: i + 1, label: seg.label, fileName,
+                     size: blob.size, fps, mime };
+      window.__segments.push(info);
+      logs.push(`第 ${i + 1}/${segments.length} 段 ${seg.label}：${fileName}，` +
+        `${(blob.size / 1048576).toFixed(2)} MB，平均 FPS ${fps.toFixed(1)}`);
+      resultEl.textContent = logs.join('\n') +
+        (i + 1 < segments.length ? '\n下載本段後繼續下一段…' : '\n全部段落錄完，下載最後一段…');
+      const a = document.createElement('a');
+      a.href = url; a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      await new Promise((r) => setTimeout(r, 1800));
+    }
+    segmentOffset = 0;
+    resultEl.textContent = '分段錄影完成\n' + logs.join('\n');
+    window.__recorded = { segments: window.__segments };
     updateRecordBtn();
   } catch (e) {
     recording = false;
-    resultEl.textContent = '錄影失敗：' + e.message;
+    playStartCtxTime = null;
+    segmentOffset = 0;
+    resultEl.textContent = '錄影失敗：' + e.message + '\n' + logs.join('\n');
     window.__error = String(e && e.stack || e);
     updateRecordBtn();
   }
