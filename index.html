@@ -2540,6 +2540,27 @@ function animate() {
         if (!adjusted.size) break;
       }
     }
+    // Guard: hands passing the lower body must stay outside skirt/thigh
+    // width, otherwise they clip through. Push upper arm outward adaptively.
+    if (bones.hips) {
+      const pv = new THREE.Vector3(); bones.hips.getWorldPosition(pv);
+      const sides = [[bones.leftHand, bones.leftUpperArm, 1], [bones.rightHand, bones.rightUpperArm, -1]]
+        .filter(([hand, upper]) => hand && upper);
+      const hv2 = new THREE.Vector3();
+      for (const [hand, upper, sign] of sides) {
+        for (let i = 0; i < 10; i++) {
+          vrm.scene.updateMatrixWorld(true);
+          hand.getWorldPosition(hv2);
+          const nearLower = hv2.y < pv.y + 0.08 && hv2.y > pv.y - 0.55;
+          if (!nearLower || Math.abs(hv2.x - pv.x) >= 0.23) break;
+          const before = Math.abs(hv2.x - pv.x);
+          upper.rotation.z += sign * 0.04;
+          vrm.scene.updateMatrixWorld(true);
+          hand.getWorldPosition(hv2);
+          if (Math.abs(hv2.x - pv.x) < before) upper.rotation.z -= sign * 0.08;
+        }
+      }
+    }
     vrm.update(dt);
     renderer.render(scene, camera);
   }
@@ -2551,7 +2572,7 @@ async function init() {
   try {
     cfg = await loadConfig();
     document.getElementById('version').textContent =
-      'config v' + (cfg.version ?? '?') + ' · engine step-v18';
+      'config v' + (cfg.version ?? '?') + ' · engine step-v19';
   } catch (e) {
     document.getElementById('version').textContent = 'config 載入失敗';
     statusEl.textContent = 'config 載入失敗（' + e.message + '），改用內嵌版';
