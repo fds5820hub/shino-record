@@ -35,7 +35,7 @@
   <div id="hud"><span id="status">載入模型中…</span><span id="fps"></span><span id="gpu"></span></div>
   <div id="stage"><div id="subtitle"></div></div>
   <button id="record" disabled>開始錄影（載入中…）</button>
-  <label style="display:block;margin:8px auto;text-align:center;font-size:15px">本機動作檔（.vrma，不上傳）：<input id="vrmaFile" type="file" multiple></label>
+  <label style="display:block;margin:8px auto;text-align:center;font-size:15px">本機動作檔（選 .zip 一次解開全部，或 .vrma，不上傳）：<input id="vrmaFile" type="file" multiple></label>
   <div id="vrmaStatus" style="text-align:center;font-size:15px;color:#445">尚未選動作檔</div>
   <div id="result"></div>
   <a id="download" download="shino-phone-demo.webm">下載 WebM</a>
@@ -2600,10 +2600,63 @@ async function init() {
     audioBuffer = await audioCtx.decodeAudioData(await (await fetch('demo-voice.mp3')).arrayBuffer());
   }
   const pickedByName = new Map();
+  // Native unzip: central directory + DecompressionStream (no CDN dependency).
+  async function unzipVrma(file) {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    let eocd = -1;
+    for (let i = buf.length - 22; i >= 0 && i >= buf.length - 22 - 65536; i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('不是有效的 zip 檔');
+    const count = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    const out = [];
+    for (let n = 0; n < count; n++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('zip 目錄損壞');
+      const method = dv.getUint16(p + 10, true);
+      const compSize = dv.getUint32(p + 20, true);
+      const nameLen = dv.getUint16(p + 28, true);
+      const extraLen = dv.getUint16(p + 30, true);
+      const commentLen = dv.getUint16(p + 32, true);
+      const localOff = dv.getUint32(p + 42, true);
+      const name = new TextDecoder().decode(buf.subarray(p + 46, p + 46 + nameLen));
+      p += 46 + nameLen + extraLen + commentLen;
+      const base = name.split('/').pop();
+      if (!/\.vrma$/i.test(base) || name.startsWith('__MACOSX/')) continue;
+      const lNameLen = dv.getUint16(localOff + 26, true);
+      const lExtraLen = dv.getUint16(localOff + 28, true);
+      const dataStart = localOff + 30 + lNameLen + lExtraLen;
+      const comp = buf.subarray(dataStart, dataStart + compSize);
+      let data;
+      if (method === 0) {
+        data = comp.slice().buffer;
+      } else if (method === 8) {
+        const stream = new Blob([comp]).stream()
+          .pipeThrough(new DecompressionStream('deflate-raw'));
+        data = await new Response(stream).arrayBuffer();
+      } else {
+        throw new Error('zip 壓縮方式不支援（' + method + '）');
+      }
+      out.push({ name: base, arrayBuffer: async () => data });
+    }
+    return out;
+  }
   document.getElementById('vrmaFile').addEventListener('change', async (ev) => {
-    const picked = [...ev.target.files].filter((f) => /\.vrma$/i.test(f.name));
+    const raw = [...ev.target.files];
+    const picked = raw.filter((f) => /\.vrma$/i.test(f.name));
+    const zips = raw.filter((f) => /\.zip$/i.test(f.name));
+    try {
+      for (const z of zips) {
+        vrmaStatusEl.textContent = '解開 ' + z.name + ' …';
+        picked.push(...await unzipVrma(z));
+      }
+    } catch (e) {
+      vrmaStatusEl.textContent = 'zip 解開失敗：' + e.message;
+      return;
+    }
     if (!picked.length) {
-      vrmaStatusEl.textContent = '選檔回傳 0 支 .vrma：請到放動作檔的資料夾全選後按開啟/完成';
+      vrmaStatusEl.textContent = '選檔回傳 0 支：請選 shino-mixamo-33.zip（一個檔）或 .vrma 動作檔';
       return;
     }
     for (const f of picked) pickedByName.set(f.name, f);
