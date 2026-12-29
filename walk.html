@@ -19,7 +19,7 @@ const ground=new THREE.Mesh(new THREE.CircleGeometry(45,48),new THREE.MeshStanda
 
 const loader=new GLTFLoader();loader.register(p=>new VRMLoaderPlugin(p));loader.register(p=>new VRMAnimationLoaderPlugin(p));
 new GLTFLoader().load('scene-city.glb',g=>{g.scene.traverse(o=>{if(o.name==='Plane')o.visible=false;if(o.name.startsWith('building'))o.position.x*=1.5});g.scene.scale.setScalar(2.2);g.scene.position.set(12,.02,-20);scene.add(g.scene)});
-new GLTFLoader().load('scene-forest.glb',g=>{g.scene.traverse(o=>{if(o.name==='Plane')o.visible=false});g.scene.scale.setScalar(2.2);g.scene.position.set(-22,.02,10);scene.add(g.scene)});
+new GLTFLoader().load('scene-forest.glb',g=>{g.scene.traverse(o=>{if(o.name==='Plane'||o.position.x>0.5)o.visible=false});g.scene.scale.setScalar(2.2);g.scene.position.set(-22,.02,10);scene.add(g.scene)});
 const zip=new Map();
 async function loadZip(){const buf=new Uint8Array(await(await fetch('motions-pack.zip')).arrayBuffer());const dv=new DataView(buf.buffer);let i=0;
 while(i<buf.length-4){if(dv.getUint32(i,true)!==0x04034b50)break;const m=dv.getUint16(i+8,true),cs=dv.getUint32(i+18,true),nl=dv.getUint16(i+26,true),el=dv.getUint16(i+28,true);
