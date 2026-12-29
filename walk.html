@@ -44,7 +44,7 @@ let heading=0,frames=0,lastFps=performance.now(),fps=0;const clock=new THREE.Clo
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);
 let x=(keys['arrowright']||keys['d']?1:0)-(keys['arrowleft']||keys['a']?1:0)+joy.x;
 let z=(keys['arrowdown']||keys['s']?1:0)-(keys['arrowup']||keys['w']?1:0)+joy.y;
-const len=Math.hypot(x,z),moving=len>.15,run=keys['shift']||len>.92;
+const len=Math.hypot(x,z),moving=len>.15,run=keys['shift']||len>.92;{const wx=Math.cos(heading)*x-Math.sin(heading)*z,wz=-Math.sin(heading)*x-Math.cos(heading)*z;x=wx;z=wz}
 if(vrm&&moving){const target=Math.atan2(x/len,z/len);let d=target-heading;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
 heading+=d*Math.min(1,dt*10);const sp=run?3.4:1.5;vrm.scene.position.x+=Math.sin(heading)*sp*dt;vrm.scene.position.z+=Math.cos(heading)*sp*dt;
 const r=Math.hypot(vrm.scene.position.x,vrm.scene.position.z);if(r>40){vrm.scene.position.multiplyScalar(40/r);vrm.scene.position.y=0}
