@@ -48,7 +48,7 @@ const len=Math.hypot(x,z),moving=len>.15,run=keys['shift']||len>.92;
 if(vrm&&moving){const target=Math.atan2(x/len,z/len);let d=target-heading;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
 heading+=d*Math.min(1,dt*10);const sp=run?3.4:1.5;vrm.scene.position.x+=Math.sin(heading)*sp*dt;vrm.scene.position.z+=Math.cos(heading)*sp*dt;
 const r=Math.hypot(vrm.scene.position.x,vrm.scene.position.z);if(r>26){vrm.scene.position.multiplyScalar(26/r);vrm.scene.position.y=0}
-vrm.scene.rotation.y=heading}
+vrm.scene.rotation.y=heading+Math.PI}
 const want=!moving?'idle':run?'run':'walk';
 if(actions[want]&&state!==want){for(const k in actions)actions[k].weight=k===want?1:0;state=want}
 if(mixer)mixer.update(dt);if(vrm)vrm.update(dt);
