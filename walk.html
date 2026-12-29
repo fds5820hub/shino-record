@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Shino 走路</title>
+<style>body{margin:0;font-family:system-ui;background:#dfeaf5;overflow:hidden}#stage{position:fixed;inset:0;touch-action:none}canvas{width:100%;height:100%;display:block}
+#hud{position:fixed;top:10px;left:12px;color:#234;font-weight:700;text-shadow:0 1px #fff}
+#joy{position:fixed;left:24px;bottom:24px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.35);border:2px solid rgba(255,255,255,.8)}
+#knob{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(47,125,225,.85)}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.7.0/lib/three-vrm.module.js","@pixiv/three-vrm-animation":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-animation@3.7.0/lib/three-vrm-animation.module.js"}}</script></head>
+<body><div id="stage"></div><div id="hud">載入中…</div><div id="joy"><div id="knob"></div></div>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {VRMLoaderPlugin,VRMUtils} from '@pixiv/three-vrm';
+import {VRMAnimationLoaderPlugin,createVRMAnimationClip} from '@pixiv/three-vrm-animation';
+const hud=document.getElementById('hud');
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;document.getElementById('stage').append(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xcfe4f7);scene.fog=new THREE.Fog(0xcfe4f7,18,45);
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,100);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,1.6));const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(5,9,4);scene.add(sun);
+const ground=new THREE.Mesh(new THREE.CircleGeometry(30,48),new THREE.MeshStandardMaterial({color:0x8fbf6f}));ground.rotation.x=-Math.PI/2;scene.add(ground);
+const grid=new THREE.GridHelper(60,60,0xffffff,0xffffff);grid.material.transparent=true;grid.material.opacity=.18;grid.position.y=.01;scene.add(grid);
+const loader=new GLTFLoader();loader.register(p=>new VRMLoaderPlugin(p));loader.register(p=>new VRMAnimationLoaderPlugin(p));
+new GLTFLoader().load('scene-city.glb',g=>{g.scene.scale.setScalar(2.2);g.scene.position.set(0,0,-9);scene.add(g.scene)});
+new GLTFLoader().load('scene-forest.glb',g=>{g.scene.scale.setScalar(2.2);g.scene.position.set(-9,0,3);scene.add(g.scene)});
+const zip=new Map();
+async function loadZip(){const buf=new Uint8Array(await(await fetch('motions-pack.zip')).arrayBuffer());const dv=new DataView(buf.buffer);let i=0;
+while(i<buf.length-4){if(dv.getUint32(i,true)!==0x04034b50)break;const m=dv.getUint16(i+8,true),cs=dv.getUint32(i+18,true),nl=dv.getUint16(i+26,true),el=dv.getUint16(i+28,true);
+const name=new TextDecoder().decode(buf.slice(i+30,i+30+nl));const data=buf.slice(i+30+nl+el,i+30+nl+el+cs);
+if(m===0)zip.set(name,data.buffer);else{const ds=new DecompressionStream('deflate-raw');zip.set(name,await new Response(new Blob([data]).stream().pipeThrough(ds)).arrayBuffer())}
+i+=30+nl+el+cs}}
+let vrm,mixer,actions={},state='';
+async function clip(name){const g=await loader.parseAsync(zip.get(name+'.vrma'),'');return createVRMAnimationClip(g.userData.vrmAnimations[0],vrm)}
+async function init(){await loadZip();const g=await loader.loadAsync('model.vrm');vrm=g.userData.vrm;VRMUtils.rotateVRM0(vrm);scene.add(vrm.scene);
+mixer=new THREE.AnimationMixer(vrm.scene);
+for(const[n,c]of[['idle','q1-idle-loop'],['walk','q1-walk-loop'],['run','q1-sprint-loop']]){actions[n]=mixer.clipAction(await clip(c));actions[n].play();actions[n].weight=n==='idle'?1:0}
+state='idle';hud.textContent='方向鍵 / WASD 走路，Shift 跑步；手機用左下搖桿'}
+init().catch(e=>hud.textContent='錯誤 '+e.message);
+const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+let joy={x:0,y:0},joyId=null;const joyEl=document.getElementById('joy'),knob=document.getElementById('knob');
+joyEl.addEventListener('pointerdown',e=>{joyId=e.pointerId;joyEl.setPointerCapture(joyId);move(e)});
+joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)move(e)});
+const end=e=>{if(e.pointerId===joyId){joyId=null;joy={x:0,y:0};knob.style.left='40px';knob.style.top='40px'}};
+joyEl.addEventListener('pointerup',end);joyEl.addEventListener('pointercancel',end);
+function move(e){const r=joyEl.getBoundingClientRect();let x=(e.clientX-r.left-65)/50,y=(e.clientY-r.top-65)/50;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}joy={x,y};knob.style.left=(40+x*40)+'px';knob.style.top=(40+y*40)+'px'}
+let heading=0,frames=0,lastFps=performance.now(),fps=0;const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);
+let x=(keys['arrowright']||keys['d']?1:0)-(keys['arrowleft']||keys['a']?1:0)+joy.x;
+let z=(keys['arrowdown']||keys['s']?1:0)-(keys['arrowup']||keys['w']?1:0)+joy.y;
+const len=Math.hypot(x,z),moving=len>.15,run=keys['shift']||len>.92;
+if(vrm&&moving){const target=Math.atan2(x/len,z/len);let d=target-heading;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
+heading+=d*Math.min(1,dt*10);const sp=run?3.4:1.5;vrm.scene.position.x+=Math.sin(heading)*sp*dt;vrm.scene.position.z+=Math.cos(heading)*sp*dt;
+const r=Math.hypot(vrm.scene.position.x,vrm.scene.position.z);if(r>26){vrm.scene.position.multiplyScalar(26/r);vrm.scene.position.y=0}
+vrm.scene.rotation.y=heading}
+const want=!moving?'idle':run?'run':'walk';
+if(actions[want]&&state!==want){for(const k in actions)actions[k].weight=k===want?1:0;state=want}
+if(mixer)mixer.update(dt);if(vrm)vrm.update(dt);
+const p=vrm?vrm.scene.position:new THREE.Vector3();
+camera.position.lerp(new THREE.Vector3(p.x-Math.sin(heading)*4.2,2.3,p.z-Math.cos(heading)*4.2),Math.min(1,dt*4));
+camera.lookAt(p.x,1.1,p.z);renderer.render(scene,camera);
+frames++;const now=performance.now();if(now-lastFps>1000){fps=frames;frames=0;lastFps=now;if(vrm)hud.textContent='方向鍵 / WASD 走路，Shift 跑步；手機搖桿 · FPS '+fps}}
+animate();
+</script></body></html>
