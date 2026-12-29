@@ -18,7 +18,7 @@ scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,1.6));const sun=new THREE.
 const ground=new THREE.Mesh(new THREE.CircleGeometry(30,48),new THREE.MeshStandardMaterial({color:0x8fbf6f}));ground.rotation.x=-Math.PI/2;ground.position.y=-.06;scene.add(ground);
 
 const loader=new GLTFLoader();loader.register(p=>new VRMLoaderPlugin(p));loader.register(p=>new VRMAnimationLoaderPlugin(p));
-new GLTFLoader().load('scene-city.glb',g=>{g.scene.traverse(o=>{if(o.name==='Plane')o.visible=false});g.scene.scale.setScalar(2.2);g.scene.position.set(6,.02,-15);scene.add(g.scene)});
+new GLTFLoader().load('scene-city.glb',g=>{g.scene.traverse(o=>{if(o.name==='Plane')o.visible=false;if(o.name.startsWith('building'))o.position.x*=1.5});g.scene.scale.setScalar(2.2);g.scene.position.set(6,.02,-15);scene.add(g.scene)});
 new GLTFLoader().load('scene-forest.glb',g=>{g.scene.traverse(o=>{if(o.name==='Plane')o.visible=false});g.scene.scale.setScalar(2.2);g.scene.position.set(-15,.02,6);scene.add(g.scene)});
 const zip=new Map();
 async function loadZip(){const buf=new Uint8Array(await(await fetch('motions-pack.zip')).arrayBuffer());const dv=new DataView(buf.buffer);let i=0;
