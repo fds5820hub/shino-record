@@ -11,7 +11,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {VRMLoaderPlugin,VRMUtils} from '@pixiv/three-vrm';
 import {VRMAnimationLoaderPlugin,createVRMAnimationClip} from '@pixiv/three-vrm-animation';
 const hud=document.getElementById('hud');
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(1);renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;document.getElementById('stage').append(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true});renderer.setPixelRatio(1);renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;document.getElementById('stage').append(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xcfe4f7);scene.fog=new THREE.Fog(0xcfe4f7,18,45);
 const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.5,60);
 scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,1.6));const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(5,9,4);scene.add(sun);
