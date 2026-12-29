@@ -21,7 +21,7 @@ button.local{background:#c0392b}
 </script></head><body><div id="wrap">
 <div id="status">載入 Shino 中…</div>
 <div id="stage"><div id="say">你好，我是 Shino！</div></div>
-<h3>動作分類</h3><label style="display:block;margin:12px 0;text-align:center">本機動作包（紅色，不公開上傳）：<input id="localZip" type="file" accept=".zip"></label><div class="row" id="tabs"></div><div class="row" id="motions"></div>
+<h3>角色</h3><div class="row" id="chars"></div><h3>動作分類</h3><label style="display:block;margin:12px 0;text-align:center">本機動作包（紅色，不公開上傳）：<input id="localZip" type="file" accept=".zip"></label><div class="row" id="tabs"></div><div class="row" id="motions"></div>
 <h3>表情</h3><div class="row" id="exprs"></div>
 <h3>鏡頭</h3><div class="row" id="cams"></div>
 <p style="color:#556">單指拖動旋轉，雙指縮放，雙指拖移人物位置。</p>
@@ -157,13 +157,24 @@ function animate(){
   if(fpsT>=1){ status.textContent='Shino 互動試玩 · FPS '+frames; frames=0; fpsT=0; }
 }
 animate();
-(async()=>{
-  const g=await loader.loadAsync('model.vrm');
+async function loadChar(file,name){
+  status.textContent='載入 '+name+' 中…';
+  const g=await loader.loadAsync(file);
+  if(vrm) scene.remove(vrm.scene);
+  for(const k in actions) delete actions[k];
+  current=null;
   vrm=g.userData.vrm; VRMUtils.rotateVRM0(vrm);
   vrm.scene.traverse(o=>o.frustumCulled=false);
   scene.add(vrm.scene);
-  mixer=new THREE.AnimationMixer(vrm.scene); await loadZip();
-  status.textContent='載入完成，點動作試試！';
-  play('wave','你好，我是 Shino！'); tabsEl.children[0].click();
-})().catch(e=>status.textContent='載入失敗：'+e.message);
+  mixer=new THREE.AnimationMixer(vrm.scene);
+  status.textContent=name+' 載入完成';
+  play('wave','你好，我是 '+name+'！');
+}
+for(const [file,name] of [['model.vrm','Shino'],['shibu.vrm','Shibu'],['shibu-dark.vrm','Shibu 暗黑'],['fumiriya.vrm','Fumiriya']]){
+  const b=document.createElement('button'); b.textContent=name;
+  b.onclick=()=>loadChar(file,name);
+  document.getElementById('chars').appendChild(b);
+}
+(async()=>{ await loadZip(); await loadChar('model.vrm','Shino'); tabsEl.children[0].click(); })()
+.catch(e=>status.textContent='載入失敗：'+e.message);
 </script></body></html>
