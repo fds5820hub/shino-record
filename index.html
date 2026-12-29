@@ -2572,7 +2572,7 @@ async function init() {
   try {
     cfg = await loadConfig();
     document.getElementById('version').textContent =
-      'config v' + (cfg.version ?? '?') + ' · engine step-v19';
+      'config v' + (cfg.version ?? '?') + ' · engine step-v20';
   } catch (e) {
     document.getElementById('version').textContent = 'config 載入失敗';
     statusEl.textContent = 'config 載入失敗（' + e.message + '），改用內嵌版';
@@ -2701,22 +2701,28 @@ async function init() {
     localClipsReady = false; updateRecordBtn();
     try {
       const sched = CFG.localAnimations || [];
-      const byName = new Map(sched.map((a) => [a.file, a]));
       if (!mixer) mixer = new THREE.AnimationMixer(vrm.scene);
       for (const c of clipActions) c.action.stop();
       clipActions.length = 0;
       let seq = 0, matched = 0;
+      const clipByName = new Map();
       for (const f of files) {
         statusEl.textContent = '載入本機動作檔 ' + f.name + ' …';
         const ag = await loader.parseAsync(await f.arrayBuffer(), '');
-        const clip = createVRMAnimationClip(ag.userData.vrmAnimations[0], vrm);
-        const a = byName.get(f.name);
-        const action = mixer.clipAction(clip);
+        clipByName.set(f.name, createVRMAnimationClip(ag.userData.vrmAnimations[0], vrm));
+      }
+      // Same clip may appear several times in one dialogue, interleaved.
+      const entries = sched.length ? sched : files.map((f) => ({ file: f.name }));
+      for (const a of entries) {
+        const clip = clipByName.get(a.file);
+        if (!clip) continue;
+        const action = mixer.clipAction(clip.clone());
         action.play(); action.paused = true; action.weight = 0;
-        clipActions.push({ action, start: a ? a.start : seq,
-          duration: a ? a.duration : clip.duration, weight: 1, loop: false,
-          offset: 0, speed: 1, clipDur: clip.duration });
-        if (a) matched++; else seq += clip.duration;
+        clipActions.push({ action, start: a.start ?? seq,
+          duration: a.duration ?? clip.duration, weight: a.weight ?? 1,
+          loop: !!a.loop, offset: a.offset || 0, speed: a.speed || 1,
+          clipDur: clip.duration });
+        if (sched.length) matched++; else seq += clip.duration;
       }
       const missing = sched.filter((a) => !files.some((f) => f.name === a.file)).map((a) => a.file);
       localClipsReady = sched.length ? matched === sched.length : files.length > 0;
