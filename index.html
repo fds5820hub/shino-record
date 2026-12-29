@@ -2743,7 +2743,13 @@ recordBtn.addEventListener('click', async () => {
     playStartCtxTime = null;
     const blob = new Blob(chunks, { type: 'video/webm' });
     const url = URL.createObjectURL(blob);
+    const now = new Date();
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}` +
+      `-${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
+    const fileName = `shino-record-${stamp}.webm`;
     downloadEl.href = url;
+    downloadEl.download = fileName;
     downloadEl.style.display = 'inline-block';
     const shareEl = document.getElementById('share');
     const previewEl = document.getElementById('preview');
@@ -2751,7 +2757,7 @@ recordBtn.addEventListener('click', async () => {
     document.getElementById('saveHint').style.display = 'block';
     shareEl.style.display = 'block';
     shareEl.onclick = async () => {
-      const file = new File([blob], 'shino-phone-demo.webm', { type: 'video/webm' });
+      const file = new File([blob], fileName, { type: 'video/webm' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try { await navigator.share({ files: [file], title: 'Shino 錄影' }); } catch (e) {}
       } else {
@@ -2773,7 +2779,7 @@ recordBtn.addEventListener('click', async () => {
       v.onerror = () => resolve(NaN);
     });
     resultEl.textContent =
-      `錄影完成\nWebM 長度：${isFinite(dur) ? dur.toFixed(1) : '讀不到'} 秒\n` +
+      `錄影完成\n檔名：${fileName}\nWebM 長度：${isFinite(dur) ? dur.toFixed(1) : '讀不到'} 秒\n` +
       `音軌：有（${stream.getAudioTracks().length} 軌）\n` +
       `檔案大小：${(blob.size / 1048576).toFixed(2)} MB\n` +
       `錄製平均 FPS：${(recFpsFrames / recSecs).toFixed(1)}\n格式：${mime}，8 Mbps`;
