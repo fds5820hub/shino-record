@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>Shino 互動試玩</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#eef2f8;color:#223}
+#wrap{max-width:720px;margin:0 auto;padding:10px}
+#stage{position:relative;width:100%;aspect-ratio:3/4;background:linear-gradient(#cfe4f7,#f3e9d8);border-radius:14px;overflow:hidden;touch-action:none}
+canvas{width:100%;height:100%;display:block}
+#say{position:absolute;left:16px;right:16px;bottom:20px;text-align:center;font-weight:700;font-size:clamp(20px,5.5vw,36px);color:#fff;text-shadow:0 2px 0 #33404f,2px 0 0 #33404f,-2px 0 0 #33404f,0 -2px 0 #33404f;pointer-events:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button{font-size:17px;font-weight:700;padding:11px 16px;border:0;border-radius:12px;background:#2f7de1;color:#fff}
+button.expr{background:#e05260}button.cam{background:#2e9e62}
+h3{margin:14px 0 2px}
+#status{padding:8px 4px;font-size:15px}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.7.0/lib/three-vrm.module.js","@pixiv/three-vrm-animation":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-animation@3.7.0/lib/three-vrm-animation.module.js"}}
+</script></head><body><div id="wrap">
+<div id="status">載入 Shino 中…</div>
+<div id="stage"><div id="say">你好，我是 Shino！</div></div>
+<h3>動作</h3><div class="row" id="motions"></div>
+<h3>表情</h3><div class="row" id="exprs"></div>
+<h3>鏡頭</h3><div class="row" id="cams"></div>
+<p style="color:#556">拖動畫面可以旋轉鏡頭。</p>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from '@pixiv/three-vrm-animation';
+const stage=document.getElementById('stage'), say=document.getElementById('say'), status=document.getElementById('status');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(720,960,false); renderer.setPixelRatio(1);
+renderer.outputColorSpace=THREE.SRGBColorSpace; stage.prepend(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xdfeaf5);
+const camera=new THREE.PerspectiveCamera(32,720/960,0.1,50);
+let camZ=3.4,camY=1.35,lookY=1.0,angle=0;
+function placeCam(){camera.position.set(Math.sin(angle)*camZ,camY,Math.cos(angle)*camZ);camera.lookAt(0,lookY,0);}
+placeCam();
+scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,1.6));
+const sun=new THREE.DirectionalLight(0xffffff,1.4); sun.position.set(2,4,3); scene.add(sun);
+const loader=new GLTFLoader();
+loader.register(p=>new VRMLoaderPlugin(p));
+loader.register(p=>new VRMAnimationLoaderPlugin(p));
+let vrm,mixer,current=null,exprName=null;
+const MOTIONS=[['idle','站立','我在這裡。'],['wave','揮手','你好你好！'],['nod-yes','點頭','嗯嗯，我懂。'],['shake-head-no','搖頭','不要不要。'],['thinking','思考','讓我想想…'],['surprised','驚訝','哇！真的嗎？'],['bashful','害羞','不要這樣看我啦…'],['laugh','笑','哈哈哈！'],['shrug','聳肩','我也不知道耶。'],['facepalm','扶額','唉唷…'],['bow','鞠躬','謝謝你！'],['clap','拍手','好棒好棒！'],['happy','開心','今天心情很好！'],['salute','敬禮','收到！']];
+const actions={};
+async function loadMotion(name){
+  if(actions[name]) return actions[name];
+  const g=await loader.loadAsync(name+'.vrma');
+  const clip=createVRMAnimationClip(g.userData.vrmAnimations[0],vrm);
+  const a=mixer.clipAction(clip); a.enabled=true; actions[name]=a; return a;
+}
+async function play(name,line){
+  const a=await loadMotion(name);
+  a.reset(); a.setLoop(name==='idle'?THREE.LoopRepeat:THREE.LoopOnce,Infinity);
+  a.clampWhenFinished=true; a.enabled=true; a.play();
+  if(current&&current!==a) a.crossFadeFrom(current,0.35,false);
+  current=a; say.textContent=line;
+  if(name!=='idle'){ setTimeout(async()=>{ if(current===a) play('idle','還想看我做什麼？'); }, a.getClip().duration*1000); }
+}
+for(const [name,label,line] of MOTIONS){
+  const b=document.createElement('button'); b.textContent=label;
+  b.onclick=()=>play(name,line); document.getElementById('motions').appendChild(b);
+}
+for(const [name,label] of [[null,'自然'],['happy','開心'],['sad','難過'],['angry','生氣'],['surprised','驚訝'],['relaxed','放鬆']]){
+  const b=document.createElement('button'); b.className='expr'; b.textContent=label;
+  b.onclick=()=>{exprName=name;}; document.getElementById('exprs').appendChild(b);
+}
+for(const [label,z,y,ly] of [['全身',3.4,1.35,1.0],['半身',2.0,1.38,1.15],['及肩',1.25,1.42,1.28],['特寫',1.0,1.42,1.32]]){
+  const b=document.createElement('button'); b.className='cam'; b.textContent=label;
+  b.onclick=()=>{camZ=z;camY=y;lookY=ly;placeCam();}; document.getElementById('cams').appendChild(b);
+}
+let drag=null;
+stage.addEventListener('pointerdown',e=>drag=e.clientX);
+stage.addEventListener('pointermove',e=>{ if(drag===null)return; angle+=(e.clientX-drag)*0.01; drag=e.clientX; placeCam(); });
+stage.addEventListener('pointerup',()=>drag=null);
+const clock=new THREE.Clock(); let frames=0,fpsT=0;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=clock.getDelta();
+  if(mixer) mixer.update(dt);
+  if(vrm){
+    const em=vrm.expressionManager;
+    if(em){ for(const n of ['happy','sad','angry','surprised','relaxed']) em.setValue(n,n===exprName?0.85:0); }
+    vrm.update(dt);
+  }
+  renderer.render(scene,camera);
+  frames++; fpsT+=dt;
+  if(fpsT>=1){ status.textContent='Shino 互動試玩 · FPS '+frames; frames=0; fpsT=0; }
+}
+animate();
+(async()=>{
+  const g=await loader.loadAsync('model.vrm');
+  vrm=g.userData.vrm; VRMUtils.rotateVRM0(vrm);
+  vrm.scene.traverse(o=>o.frustumCulled=false);
+  scene.add(vrm.scene);
+  mixer=new THREE.AnimationMixer(vrm.scene);
+  status.textContent='載入完成，點動作試試！';
+  play('wave','你好，我是 Shino！');
+})().catch(e=>status.textContent='載入失敗：'+e.message);
+</script></body></html>
