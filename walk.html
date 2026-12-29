@@ -16,7 +16,7 @@ const scene=new THREE.Scene();scene.background=new THREE.Color(0xcfe4f7);scene.f
 const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,100);
 scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,1.6));const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(5,9,4);scene.add(sun);
 const ground=new THREE.Mesh(new THREE.CircleGeometry(30,48),new THREE.MeshStandardMaterial({color:0x8fbf6f}));ground.rotation.x=-Math.PI/2;scene.add(ground);
-const grid=new THREE.GridHelper(60,60,0xffffff,0xffffff);grid.material.transparent=true;grid.material.opacity=.18;grid.position.y=.01;scene.add(grid);
+
 const loader=new GLTFLoader();loader.register(p=>new VRMLoaderPlugin(p));loader.register(p=>new VRMAnimationLoaderPlugin(p));
 new GLTFLoader().load('scene-city.glb',g=>{g.scene.scale.setScalar(2.2);g.scene.position.set(0,0,-9);scene.add(g.scene)});
 new GLTFLoader().load('scene-forest.glb',g=>{g.scene.scale.setScalar(2.2);g.scene.position.set(-9,0,3);scene.add(g.scene)});
@@ -50,7 +50,7 @@ heading+=d*Math.min(1,dt*10);const sp=run?3.4:1.5;vrm.scene.position.x+=Math.sin
 const r=Math.hypot(vrm.scene.position.x,vrm.scene.position.z);if(r>26){vrm.scene.position.multiplyScalar(26/r);vrm.scene.position.y=0}
 vrm.scene.rotation.y=heading+Math.PI}
 const want=!moving?'idle':run?'run':'walk';
-if(actions[want]&&state!==want){for(const k in actions)actions[k].weight=k===want?1:0;state=want}
+if(actions[want]){for(const k in actions){const t=k===want?1:0;actions[k].weight+=(t-actions[k].weight)*Math.min(1,dt*8)}state=want}
 if(mixer)mixer.update(dt);if(vrm)vrm.update(dt);
 const p=vrm?vrm.scene.position:new THREE.Vector3();
 camera.position.lerp(new THREE.Vector3(p.x-Math.sin(heading)*4.2,2.3,p.z-Math.cos(heading)*4.2),Math.min(1,dt*4));
