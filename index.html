@@ -34,8 +34,9 @@
   <div id="version" style="position:fixed;right:10px;bottom:8px;font-size:13px;color:#778;background:rgba(255,255,255,.7);padding:2px 8px;border-radius:8px;z-index:9">config v?</div>
   <div id="hud"><span id="status">載入模型中…</span><span id="fps"></span><span id="gpu"></span></div>
   <div id="stage"><div id="subtitle"></div></div>
-  <button id="record" disabled>開始錄影（10 秒）</button>
-  <label style="display:block;margin:8px auto;text-align:center;font-size:15px">本機動作檔（.vrma，不上傳）：<input id="vrmaFile" type="file" accept=".vrma" multiple></label>
+  <button id="record" disabled>開始錄影（載入中…）</button>
+  <label style="display:block;margin:8px auto;text-align:center;font-size:15px">本機動作檔（.vrma，不上傳）：<input id="vrmaFile" type="file" multiple></label>
+  <div id="vrmaStatus" style="text-align:center;font-size:15px;color:#445">尚未選動作檔</div>
   <div id="result"></div>
   <a id="download" download="shino-phone-demo.webm">下載 WebM</a>
 </div>
@@ -2262,6 +2263,15 @@ const recordBtn = document.getElementById('record');
 const resultEl = document.getElementById('result');
 const downloadEl = document.getElementById('download');
 const subtitleEl = document.getElementById('subtitle');
+const vrmaStatusEl = document.getElementById('vrmaStatus');
+let localClipsReady = false;
+function updateRecordBtn() {
+  const secs = audioBuffer ? audioBuffer.duration : (TL.duration || 0);
+  const need = (CFG.localAnimations || []).length;
+  recordBtn.textContent = '開始錄影（' + Math.round(secs) + ' 秒）' +
+    (need && !localClipsReady ? '—先選 ' + need + ' 支動作檔' : '');
+  recordBtn.disabled = !audioBuffer || (need > 0 && !localClipsReady);
+}
 
 function b64ToBuffer(id) {
   const b64 = document.getElementById(id).textContent.trim();
@@ -2589,9 +2599,17 @@ async function init() {
   } else {
     audioBuffer = await audioCtx.decodeAudioData(await (await fetch('demo-voice.mp3')).arrayBuffer());
   }
+  const pickedByName = new Map();
   document.getElementById('vrmaFile').addEventListener('change', async (ev) => {
-    const files = [...ev.target.files];
-    if (!files.length) return;
+    const picked = [...ev.target.files].filter((f) => /\.vrma$/i.test(f.name));
+    if (!picked.length) {
+      vrmaStatusEl.textContent = '選檔回傳 0 支 .vrma：請到放動作檔的資料夾全選後按開啟/完成';
+      return;
+    }
+    for (const f of picked) pickedByName.set(f.name, f);
+    const files = [...pickedByName.values()];
+    vrmaStatusEl.textContent = '已選 ' + files.length + ' 支，載入中…';
+    localClipsReady = false; updateRecordBtn();
     try {
       const sched = CFG.localAnimations || [];
       const byName = new Map(sched.map((a) => [a.file, a]));
@@ -2612,15 +2630,21 @@ async function init() {
         if (a) matched++; else seq += clip.duration;
       }
       const missing = sched.filter((a) => !files.some((f) => f.name === a.file)).map((a) => a.file);
-      statusEl.textContent = '本機動作檔已載入 ' + files.length + ' 支（對應排程 ' +
-        matched + '/' + sched.length + '），總長 ' + (TL.duration || 0).toFixed(1) +
-        ' 秒' + (missing.length ? '，缺：' + missing.join(', ') : '，齊全') + '，按錄影';
+      localClipsReady = sched.length ? matched === sched.length : files.length > 0;
+      vrmaStatusEl.textContent = '已選 ' + files.length + ' 支（對應排程 ' +
+        matched + '/' + sched.length + '）' +
+        (missing.length ? '，缺：' + missing.join(', ') : '，齊全');
+      statusEl.textContent = '本機動作檔已載入，總長 ' + (TL.duration || 0).toFixed(1) +
+        ' 秒' + (localClipsReady ? '，按錄影' : '，補齊缺少的再錄');
+      updateRecordBtn();
     } catch (e) {
+      localClipsReady = false; updateRecordBtn();
+      vrmaStatusEl.textContent = '本機動作檔載入失敗：' + e.message;
       statusEl.textContent = '本機動作檔載入失敗：' + e.message;
     }
   });
   statusEl.textContent = '模型和音檔載入完成';
-  recordBtn.disabled = false;
+  updateRecordBtn();
   window.__ready = true;
 }
 init().catch((e) => {
@@ -2683,12 +2707,12 @@ recordBtn.addEventListener('click', async () => {
       `檔案大小：${(blob.size / 1048576).toFixed(2)} MB\n` +
       `錄製平均 FPS：${(recFpsFrames / recSecs).toFixed(1)}\n格式：${mime}，8 Mbps`;
     window.__recorded = { size: blob.size, duration: dur };
-    recordBtn.disabled = false;
+    updateRecordBtn();
   } catch (e) {
     recording = false;
     resultEl.textContent = '錄影失敗：' + e.message;
     window.__error = String(e && e.stack || e);
-    recordBtn.disabled = false;
+    updateRecordBtn();
   }
 });
 </script>
