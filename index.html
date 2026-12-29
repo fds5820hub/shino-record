@@ -19,6 +19,8 @@
   button:disabled { background:#b9c2cf; }
   #result { padding:12px 4px; font-size:16px; line-height:1.6; white-space:pre-line; }
   #download { display:none; font-size:19px; font-weight:700; }
+  #share { display:none; background:#2f7de1; margin-top:10px; }
+  #preview { display:none; width:100%; margin-top:10px; border-radius:12px; }
 </style>
 <script type="importmap">
 {"imports":{
@@ -39,6 +41,9 @@
   <div id="vrmaStatus" style="text-align:center;font-size:15px;color:#445">尚未選動作檔</div>
   <div id="result"></div>
   <a id="download" download="shino-phone-demo.webm">下載 WebM</a>
+  <button id="share">分享 / 儲存 WebM</button>
+  <video id="preview" controls playsinline></video>
+  <div id="saveHint" style="display:none;text-align:center;font-size:15px;color:#445">或長按上方影片預覽儲存</div>
 </div>
 
 
@@ -2740,6 +2745,19 @@ recordBtn.addEventListener('click', async () => {
     const url = URL.createObjectURL(blob);
     downloadEl.href = url;
     downloadEl.style.display = 'inline-block';
+    const shareEl = document.getElementById('share');
+    const previewEl = document.getElementById('preview');
+    previewEl.src = url; previewEl.style.display = 'block';
+    document.getElementById('saveHint').style.display = 'block';
+    shareEl.style.display = 'block';
+    shareEl.onclick = async () => {
+      const file = new File([blob], 'shino-phone-demo.webm', { type: 'video/webm' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'Shino 錄影' }); } catch (e) {}
+      } else {
+        resultEl.textContent += '\n此瀏覽器不支援分享檔案，請長按影片預覽儲存。';
+      }
+    };
     const recSecs = (performance.now() - recFpsStart) / 1000;
     const dur = await new Promise((resolve) => {
       const v = document.createElement('video');
