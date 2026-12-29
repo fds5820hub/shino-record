@@ -2549,7 +2549,8 @@ async function init() {
   let cfg = null;
   try {
     cfg = await loadConfig();
-    document.getElementById('version').textContent = 'config v' + (cfg.version ?? '?');
+    document.getElementById('version').textContent =
+      'config v' + (cfg.version ?? '?') + ' · engine step-v13';
   } catch (e) {
     document.getElementById('version').textContent = 'config 載入失敗';
     statusEl.textContent = 'config 載入失敗（' + e.message + '），改用內嵌版';
