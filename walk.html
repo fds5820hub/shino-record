@@ -18,8 +18,8 @@ scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,1.6));const sun=new THREE.
 const ground=new THREE.Mesh(new THREE.CircleGeometry(30,48),new THREE.MeshStandardMaterial({color:0x8fbf6f}));ground.rotation.x=-Math.PI/2;scene.add(ground);
 
 const loader=new GLTFLoader();loader.register(p=>new VRMLoaderPlugin(p));loader.register(p=>new VRMAnimationLoaderPlugin(p));
-new GLTFLoader().load('scene-city.glb',g=>{g.scene.scale.setScalar(2.2);g.scene.position.set(0,0,-9);scene.add(g.scene)});
-new GLTFLoader().load('scene-forest.glb',g=>{g.scene.scale.setScalar(2.2);g.scene.position.set(-9,0,3);scene.add(g.scene)});
+new GLTFLoader().load('scene-city.glb',g=>{g.scene.scale.setScalar(2.2);g.scene.position.set(0,.04,-9);scene.add(g.scene)});
+new GLTFLoader().load('scene-forest.glb',g=>{g.scene.scale.setScalar(2.2);g.scene.position.set(-9,.04,3);scene.add(g.scene)});
 const zip=new Map();
 async function loadZip(){const buf=new Uint8Array(await(await fetch('motions-pack.zip')).arrayBuffer());const dv=new DataView(buf.buffer);let i=0;
 while(i<buf.length-4){if(dv.getUint32(i,true)!==0x04034b50)break;const m=dv.getUint16(i+8,true),cs=dv.getUint32(i+18,true),nl=dv.getUint16(i+26,true),el=dv.getUint16(i+28,true);
