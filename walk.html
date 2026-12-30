@@ -39,7 +39,7 @@ let heading=0,camYaw=0,dragId=null,dragX=0;addEventListener('pointerdown',e=>{if
 const mapC=document.getElementById('map').getContext('2d');
 function drawMap(){const c=mapC;c.clearRect(0,0,150,150);c.save();c.beginPath();c.arc(75,75,73,0,7);c.clip();
 const px=vrm?vrm.scene.position.x:0,pz=vrm?vrm.scene.position.z:0,sc=1.6;
-const rot=(x,z)=>{const dx=(x-px)*sc,dz=(z-pz)*sc,co=Math.cos(camYaw),si=Math.sin(camYaw);return[75+dx*co-dz*si,75+dx*si+dz*co]};
+const rot=(x,z)=>{const dx=(x-px)*sc,dz=(z-pz)*sc,co=Math.cos(camYaw),si=Math.sin(camYaw);return[75-dx*co+dz*si,75-dx*si-dz*co]};
 c.strokeStyle='rgba(255,255,255,.35)';for(let r=24;r<75;r+=24){c.beginPath();c.arc(75,75,r,0,7);c.stroke()}
 let[a,b]=rot(12,-20);c.fillStyle='#e05260';c.fillRect(a-14,b-10,28,20);
 [a,b]=rot(-22,10);c.fillStyle='#3fae5a';c.beginPath();c.arc(a,b,16,0,7);c.fill();
