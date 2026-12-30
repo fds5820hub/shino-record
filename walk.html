@@ -20,7 +20,7 @@ const colliders=[],segs=[];
 for(let i=0;i<6;i++){const a=i/6*Math.PI*2+Math.PI/6;colliders.push([-20+Math.cos(a)*3.675,-16+Math.sin(a)*3.675,.28])}
 for(let k=0;k<5;k++){const a1=k/6*Math.PI*2+Math.PI/6,a2=(k+1)/6*Math.PI*2+Math.PI/6;segs.push([-20+Math.cos(a1)*3.675,-16+Math.sin(a1)*3.675,-20+Math.cos(a2)*3.675,-16+Math.sin(a2)*3.675,.12])}
 segs.push([-15.8,-17.55,-8.4,-17.55,.2],[-15.8,-14.45,-8.4,-14.45,.2]);
-function collectColliders(root){root.updateWorldMatrix(true,true);root.traverse(o=>{if(o.isMesh&&o.visible){const b=new THREE.Box3().setFromObject(o),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());if(sz.y>.35&&b.min.y<2&&sz.x<14&&sz.z<14&&!/Bush/.test(o.name))colliders.push([c.x,c.z,/Tree|streetlight/.test(o.name)?.35:Math.min(3,Math.min(sz.x,sz.z)/2*.85+.15)])}})}
+function collectColliders(root){root.updateWorldMatrix(true,true);root.traverse(o=>{if(o.isMesh&&o.visible){const b=new THREE.Box3().setFromObject(o),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());const nm=o.name+' '+(o.parent?o.parent.name:'');if(sz.y>.35&&b.min.y<2&&sz.x<14&&sz.z<14){const wp=/Tree|Bush/.test(nm)?o.getWorldPosition(new THREE.Vector3()):c;colliders.push([wp.x,wp.z,/Tree|streetlight/.test(nm)?.4:/Bush/.test(nm)?.5:Math.min(3,Math.min(sz.x,sz.z)/2*.85+.15)])}}})}
 function resolveColliders(prevX,prevZ){const P=vrm.scene.position;
 for(const[cx,cz,cr]of colliders){const dx=P.x-cx,dz=P.z-cz,d=Math.hypot(dx,dz),min=cr+.18;if(d<min&&d>.001){P.x=cx+dx/d*min;P.z=cz+dz/d*min}}
 for(const[x1,z1,x2,z2,cr]of segs){const vx=x2-x1,vz=z2-z1,t=Math.max(0,Math.min(1,((P.x-x1)*vx+(P.z-z1)*vz)/(vx*vx+vz*vz))),qx=x1+vx*t,qz=z1+vz*t,dx=P.x-qx,dz=P.z-qz,d=Math.hypot(dx,dz),min=cr+.18;if(d<min&&d>.001){P.x=qx+dx/d*min;P.z=qz+dz/d*min}}
@@ -79,7 +79,7 @@ if(mixer)mixer.update(dt);if(vrm)vrm.update(dt);
 if(vrm&&!jumpT0){const px=vrm.scene.position.x,pz=vrm.scene.position.z;let gy=0;const dx=px+20,dz=pz+16;const bh=(.48+Math.sin(Math.max(0,Math.min(1,(dx/1.5-2.8)/4.6))*Math.PI)*.28)*1.5+.14;if(Math.hypot(dx,dz)<4.35)gy=.86;else if(dx>4.2&&dx<11.6&&Math.abs(dz)<1.58)gy=bh;else if(dx>=11.6&&dx<14.2&&Math.abs(dz)<1.65)gy=.15+(bh-.15)*(14.2-dx)/2.6;const dy=gy-vrm.scene.position.y;vrm.scene.position.y+=Math.abs(dy)<.02?dy:dy*Math.min(1,dt*20)}if(vrm&&jumpT0){const jt=(performance.now()-jumpT0)/2600;vrm.scene.position.y=jt>=1?jumpBase:jumpBase+Math.sin(Math.PI*Math.min(1,jt))*.8;if(jt>=1)jumpT0=0}if(camTarget!==null){camYaw+=(camTarget-camYaw)*Math.min(1,dt*4);if(Math.abs(camTarget-camYaw)<.01){camYaw=camTarget;camTarget=null}}const p=vrm?vrm.scene.position:new THREE.Vector3();
 camera.position.lerp(new THREE.Vector3(p.x-Math.sin(camYaw)*4.2,2.3,p.z-Math.cos(camYaw)*4.2),Math.min(1,dt*4));
 camera.lookAt(p.x,1.1,p.z);renderer.render(scene,camera);drawMap();
-frames++;const now=performance.now();if(now-lastFps>1000){fps=frames;frames=0;lastFps=now;if(vrm&&!loading)hud.textContent='FPS '+fps+' · v141'}}
+frames++;const now=performance.now();if(now-lastFps>1000){fps=frames;frames=0;lastFps=now;if(vrm&&!loading)hud.textContent='FPS '+fps+' · v142'}}
 
 const chars=[['Shino','model.vrm'],['Shibu','shibu.vrm'],['Shibu 暗黑','shibu-dark.vrm'],['Fumiriya','fumiriya.vrm']];
 const charBtn=document.getElementById('charBtn'),charMenu=document.getElementById('charMenu');
