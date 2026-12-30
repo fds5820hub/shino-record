@@ -41,7 +41,7 @@ function drawMap(){const c=mapC;c.clearRect(0,0,150,150);c.save();c.beginPath();
 const px=vrm?vrm.scene.position.x:0,pz=vrm?vrm.scene.position.z:0,sc=1.6;
 const rot=(x,z)=>{const dx=(x-px)*sc,dz=(z-pz)*sc,co=Math.cos(camYaw),si=Math.sin(camYaw);return[75-dx*co+dz*si,75-dx*si-dz*co]};
 c.strokeStyle='rgba(255,255,255,.35)';for(let r=24;r<75;r+=24){c.beginPath();c.arc(75,75,r,0,7);c.stroke()}
-let[a,b]=rot(12,-20);c.fillStyle='#e05260';c.fillRect(a-14,b-10,28,20);
+c.fillStyle='#e05260';for(let i=0;i<6;i++){const[bx,bz]=rot(12+(i*3.1-7.8)*2.2,-20+(i%2?.8:-.8)*2.2);c.fillRect(bx-5,bz-5,10,10)}let a,b;
 [a,b]=rot(-22,10);c.fillStyle='#3fae5a';c.beginPath();c.arc(a,b,16,0,7);c.fill();
 c.strokeStyle='rgba(255,255,255,.6)';c.beginPath();c.arc(75,75,40*sc,0,7);c.stroke();
 const sw=performance.now()/900;c.strokeStyle='rgba(120,255,170,.8)';c.beginPath();c.moveTo(75,75);c.lineTo(75+Math.cos(sw)*73,75+Math.sin(sw)*73);c.stroke();
