@@ -33,12 +33,12 @@ for(const[n,c]of[['idle','q1-idle-loop'],['walk','q1-walk-loop'],['run','q1-spri
 state='idle';hud.textContent='方向鍵 / WASD 走路，Shift 跑步；手機用左下搖桿'}
 init().catch(e=>hud.textContent='錯誤 '+e.message);
 const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
-let joy={x:0,y:0};const pad=document.getElementById('pad');[['↖',-1,-1],['↑',0,-1],['↗',1,-1],['←',-1,0],['■',0,0],['→',1,0],['↙',-1,1],['↓',0,1],['↘',1,1]].forEach(([t,x,y])=>{const b=document.createElement('button');b.textContent=t;b.addEventListener('pointerdown',e=>{e.preventDefault();joy={x:x*.75,y:y*.75}});b.addEventListener('pointerup',()=>joy={x:0,y:0});b.addEventListener('pointerleave',()=>joy={x:0,y:0});pad.append(b)});
+let joy={x:0,y:0},runMode=false;const pad=document.getElementById('pad');[['↖',-1,-1],['↑',0,-1],['↗',1,-1],['←',-1,0],['走',0,0],['→',1,0],['↙',-1,1],['↓',0,1],['↘',1,1]].forEach(([t,x,y])=>{const b=document.createElement('button');b.textContent=t;b.addEventListener('pointerdown',e=>{e.preventDefault();if(x===0&&y===0){runMode=!runMode;b.textContent=runMode?'跑':'走'}else joy={x:x*(runMode?1:.75),y:y*(runMode?1:.75)}});b.addEventListener('pointerup',()=>joy={x:0,y:0});b.addEventListener('pointerleave',()=>joy={x:0,y:0});pad.append(b)});
 let heading=0,camYaw=0,dragId=null,dragX=0;addEventListener('pointerdown',e=>{if(e.clientX>innerWidth/2){dragId=e.pointerId;dragX=e.clientX}});addEventListener('pointermove',e=>{if(e.pointerId===dragId){camYaw-=(e.clientX-dragX)*.008;dragX=e.clientX}});addEventListener('pointerup',()=>dragId=null);let frames=0,lastFps=performance.now(),fps=0;const clock=new THREE.Clock();
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);
 let x=(keys['arrowright']||keys['d']?1:0)-(keys['arrowleft']||keys['a']?1:0)+joy.x;
 let z=(keys['arrowdown']||keys['s']?1:0)-(keys['arrowup']||keys['w']?1:0)+joy.y;
-const len=Math.hypot(x,z),moving=len>.15,run=keys['shift']||len>.92;{const wx=Math.cos(camYaw)*x-Math.sin(camYaw)*z,wz=-Math.sin(camYaw)*x-Math.cos(camYaw)*z;x=wx;z=wz}
+const len=Math.hypot(x,z),moving=len>.15,run=keys['shift']||runMode;{const wx=Math.cos(camYaw)*x-Math.sin(camYaw)*z,wz=-Math.sin(camYaw)*x-Math.cos(camYaw)*z;x=wx;z=wz}
 if(vrm&&moving){const target=Math.atan2(x/len,z/len);let d=target-heading;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
 heading+=d*Math.min(1,dt*10);const sp=run?3.4:1.5;vrm.scene.position.x+=Math.sin(heading)*sp*dt;vrm.scene.position.z+=Math.cos(heading)*sp*dt;
 const r=Math.hypot(vrm.scene.position.x,vrm.scene.position.z);if(r>40){vrm.scene.position.multiplyScalar(40/r);vrm.scene.position.y=0}
