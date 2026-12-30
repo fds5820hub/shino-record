@@ -68,7 +68,7 @@ if(mixer)mixer.update(dt);if(vrm)vrm.update(dt);
 const p=vrm?vrm.scene.position:new THREE.Vector3();
 camera.position.lerp(new THREE.Vector3(p.x-Math.sin(camYaw)*4.2,2.3,p.z-Math.cos(camYaw)*4.2),Math.min(1,dt*4));
 camera.lookAt(p.x,1.1,p.z);renderer.render(scene,camera);drawMap();
-frames++;const now=performance.now();if(now-lastFps>1000){fps=frames;frames=0;lastFps=now;if(vrm&&!loading)hud.textContent='FPS '+fps+' · v120'}}
+frames++;const now=performance.now();if(now-lastFps>1000){fps=frames;frames=0;lastFps=now;if(vrm&&!loading)hud.textContent='FPS '+fps+' · v121'}}
 
 const chars=[['Shino','model.vrm'],['Shibu','shibu.vrm'],['Shibu 暗黑','shibu-dark.vrm'],['Fumiriya','fumiriya.vrm']];
 const charBtn=document.getElementById('charBtn'),charMenu=document.getElementById('charMenu');
@@ -76,7 +76,7 @@ function renderMenu(){charMenu.innerHTML='';for(const[n,u]of chars){const b=docu
 charBtn.onclick=()=>{const open=charMenu.style.display==='flex';renderMenu();charMenu.style.display=open?'none':'flex'};
 
 const actBtn=document.getElementById('actBtn'),actMenu=document.getElementById('actMenu');let actAction=null;
-async function playAct(name){if(!vrm||loading||actAction)return;const g=await loader.parseAsync(zip.get(name+'.vrma'),'');actAction=mixer.clipAction(createVRMAnimationClip(g.userData.vrmAnimations[0],vrm));actAction.reset();actAction.setLoop(THREE.LoopOnce);actAction.clampWhenFinished=false;actAction.enabled=true;actAction.play();actAction.crossFadeFrom(actions[state]||actions.idle,0.35,false);const done=e=>{if(e.action===actAction){mixer.removeEventListener('finished',done);const a=actAction;actAction=null;actions.idle.reset();actions.idle.enabled=true;actions.idle.play();actions.idle.crossFadeFrom(a,0.35,false)}};mixer.addEventListener('finished',done)}
+async function playAct(name){if(!vrm||loading||actAction)return;const g=await loader.parseAsync(zip.get(name+'.vrma'),'');actAction=mixer.clipAction(createVRMAnimationClip(g.userData.vrmAnimations[0],vrm));actAction.reset();actAction.setLoop(THREE.LoopOnce);actAction.clampWhenFinished=true;actAction.enabled=true;actAction.play();actAction.crossFadeFrom(actions[state]||actions.idle,0.35,false);const done=e=>{if(e.action===actAction){mixer.removeEventListener('finished',done);const a=actAction;actAction=null;actions.idle.reset();actions.idle.enabled=true;actions.idle.play();actions.idle.crossFadeFrom(a,0.35,false)}};mixer.addEventListener('finished',done)}
 actBtn.onclick=()=>{const open=actMenu.style.display==='flex';if(!open&&!actMenu.children.length){for(const key of [...zip.keys()].sort()){const n=key.replace('.vrma','');const b=document.createElement('button');b.textContent=n;b.onclick=()=>{actMenu.style.display='none';playAct(n)};actMenu.append(b)}}actMenu.style.display=open?'none':'flex'};
 animate();
 </script></body></html>
