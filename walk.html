@@ -1,9 +1,9 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Shino 九宮格移動</title>
 <style>body{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;margin:0;font-family:system-ui;background:#dfeaf5;overflow:hidden}#stage{position:fixed;inset:0;touch-action:none}canvas{width:100%;height:100%;display:block}
 #hud{position:fixed;top:10px;left:12px;color:#234;font-weight:700;text-shadow:0 1px #fff}
-#map{position:fixed;right:14px;top:44px;width:150px;height:150px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(20,40,30,.55)}#pad{touch-action:none;position:fixed;left:18px;bottom:18px;display:grid;grid-template-columns:repeat(3,58px);gap:6px}#pad button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;height:58px;font-size:24px;border:0;border-radius:14px;background:rgba(47,125,225,.75);color:#fff;touch-action:none}#pad button:active{background:rgba(224,82,96,.9)}#charBtn{position:fixed;right:18px;bottom:18px;height:58px;padding:0 20px;border:0;border-radius:14px;background:rgba(47,125,225,.85);color:#fff;font-size:20px;touch-action:none}#charMenu{position:fixed;right:18px;bottom:84px;display:none;flex-direction:column;gap:6px}#charMenu button{height:48px;padding:0 20px;border:0;border-radius:12px;background:rgba(255,255,255,.92);color:#234;font-size:18px;touch-action:none}#charMenu button:disabled{opacity:.45}</style>
+#map{position:fixed;right:14px;top:44px;width:150px;height:150px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(20,40,30,.55)}#pad{touch-action:none;position:fixed;left:18px;bottom:18px;display:grid;grid-template-columns:repeat(3,58px);gap:6px}#pad button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;height:58px;font-size:24px;border:0;border-radius:14px;background:rgba(47,125,225,.75);color:#fff;touch-action:none}#pad button:active{background:rgba(224,82,96,.9)}#charBtn{position:fixed;right:18px;bottom:18px;height:58px;padding:0 20px;border:0;border-radius:14px;background:rgba(139,90,43,.9);color:#fff;font-size:20px;touch-action:none}#charMenu{position:fixed;right:18px;bottom:84px;display:none;flex-direction:column;gap:6px}#charMenu button{height:48px;padding:0 20px;border:0;border-radius:12px;background:rgba(255,255,255,.92);color:#234;font-size:18px;touch-action:none}#charMenu button:disabled{opacity:.45}#actBtn{position:fixed;right:18px;bottom:84px;height:58px;padding:0 20px;border:0;border-radius:14px;background:rgba(128,60,180,.9);color:#fff;font-size:20px;touch-action:none}#actMenu{position:fixed;right:18px;bottom:150px;display:none;flex-direction:column;gap:6px;max-height:55vh;overflow-y:auto;touch-action:pan-y}#actMenu button{height:44px;padding:0 16px;border:0;border-radius:12px;background:rgba(255,255,255,.92);color:#234;font-size:16px;flex:none}</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.7.0/lib/three-vrm.module.js","@pixiv/three-vrm-animation":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-animation@3.7.0/lib/three-vrm-animation.module.js"}}</script></head>
-<body><div id="stage"></div><div id="hud">載入中…</div><div id="pad"></div><canvas id="map" width="150" height="150"></canvas><button id="charBtn">人物 ▾</button><div id="charMenu"></div>
+<body><div id="stage"></div><div id="hud">載入中…</div><div id="pad"></div><canvas id="map" width="150" height="150"></canvas><button id="actBtn">動作 ▾</button><div id="actMenu"></div><button id="charBtn">人物 ▾</button><div id="charMenu"></div>
 <script type="module">
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -30,7 +30,7 @@ async function clip(name){const g=await loader.parseAsync(zip.get(name+'.vrma'),
 let curChar='Shino',loading=false;
 async function loadChar(url,name){if(loading)return;loading=true;hud.textContent=name+' 載入中……0%';
 const res=await fetch(url),total=+res.headers.get('content-length')||0,rd=res.body.getReader();let got=0;const chunks=[];
-while(true){const{done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;if(total)hud.textContent=name+' 載入中……'+Math.round(got/total*100)+'%'}
+while(true){const{done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;if(total)hud.textContent=name+' 載入中……'+Math.min(100,Math.round(got/total*100))+'%'}
 const blobUrl=URL.createObjectURL(new Blob(chunks));const g=await loader.loadAsync(blobUrl);URL.revokeObjectURL(blobUrl);
 const pos=vrm?vrm.scene.position.clone():new THREE.Vector3();if(vrm)scene.remove(vrm.scene);
 vrm=g.userData.vrm;VRMUtils.rotateVRM0(vrm);vrm.scene.position.copy(pos);vrm.scene.rotation.y=heading+Math.PI;scene.add(vrm.scene);
@@ -41,7 +41,7 @@ async function init(){await loadZip();await loadChar('model.vrm','Shino')}
 init().catch(e=>hud.textContent='錯誤 '+e.message);
 const keys={};addEventListener('contextmenu',e=>e.preventDefault());addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
 let joy={x:0,y:0},runMode=false;const pad=document.getElementById('pad');[['↖',1,-1],['↑',0,-1],['↗',-1,-1],['←',1,0],['走',0,0],['→',-1,0],['↙',1,1],['↓',0,1],['↘',-1,1]].forEach(([t,x,y])=>{const b=document.createElement('button');b.textContent=t;b.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});b.addEventListener('pointerdown',e=>{e.preventDefault();if(x===0&&y===0){runMode=!runMode;b.textContent=runMode?'跑':'走'}else joy={x:x*(runMode?1:.75),y:y*(runMode?1:.75)}});b.addEventListener('pointerup',()=>joy={x:0,y:0});b.addEventListener('pointerleave',()=>joy={x:0,y:0});pad.append(b)});
-let heading=0,camYaw=0,dragId=null,dragX=0;addEventListener('pointerdown',e=>{if(!e.target.closest('#pad,#charBtn,#charMenu')){dragId=e.pointerId;dragX=e.clientX}});addEventListener('pointermove',e=>{if(e.pointerId===dragId){camYaw-=(e.clientX-dragX)*.008;dragX=e.clientX}});addEventListener('pointerup',()=>dragId=null);addEventListener('pointercancel',()=>dragId=null);let frames=0,lastFps=performance.now(),fps=0;const clock=new THREE.Clock();
+let heading=0,camYaw=0,dragId=null,dragX=0;addEventListener('pointerdown',e=>{if(!e.target.closest('#pad,#charBtn,#charMenu,#actBtn,#actMenu')){dragId=e.pointerId;dragX=e.clientX}});addEventListener('pointermove',e=>{if(e.pointerId===dragId){camYaw-=(e.clientX-dragX)*.008;dragX=e.clientX}});addEventListener('pointerup',()=>dragId=null);addEventListener('pointercancel',()=>dragId=null);let frames=0,lastFps=performance.now(),fps=0;const clock=new THREE.Clock();
 
 const mapC=document.getElementById('map').getContext('2d');
 function drawMap(){const c=mapC;c.clearRect(0,0,150,150);c.save();c.beginPath();c.arc(75,75,73,0,7);c.clip();
@@ -63,16 +63,20 @@ heading+=d*Math.min(1,dt*10);const sp=run?3.4:1.5;vrm.scene.position.x+=Math.sin
 const r=Math.hypot(vrm.scene.position.x,vrm.scene.position.z);if(r>40){vrm.scene.position.multiplyScalar(40/r);vrm.scene.position.y=0}
 vrm.scene.rotation.y=heading+Math.PI}
 const want=!moving?'idle':run?'run':'walk';
-if(actions[want]){for(const k in actions){const t=k===want?1:0;actions[k].weight+=(t-actions[k].weight)*Math.min(1,dt*8)}state=want}
+if(actions[want]&&!actAction){for(const k in actions){const t=k===want?1:0;actions[k].weight+=(t-actions[k].weight)*Math.min(1,dt*8)}state=want}
 if(mixer)mixer.update(dt);if(vrm)vrm.update(dt);
 const p=vrm?vrm.scene.position:new THREE.Vector3();
 camera.position.lerp(new THREE.Vector3(p.x-Math.sin(camYaw)*4.2,2.3,p.z-Math.cos(camYaw)*4.2),Math.min(1,dt*4));
 camera.lookAt(p.x,1.1,p.z);renderer.render(scene,camera);drawMap();
-frames++;const now=performance.now();if(now-lastFps>1000){fps=frames;frames=0;lastFps=now;if(vrm&&!loading)hud.textContent='FPS '+fps+' · v117'}}
+frames++;const now=performance.now();if(now-lastFps>1000){fps=frames;frames=0;lastFps=now;if(vrm&&!loading)hud.textContent='FPS '+fps+' · v118'}}
 
 const chars=[['Shino','model.vrm'],['Shibu','shibu.vrm'],['Shibu 暗黑','shibu-dark.vrm'],['Fumiriya','fumiriya.vrm']];
 const charBtn=document.getElementById('charBtn'),charMenu=document.getElementById('charMenu');
 function renderMenu(){charMenu.innerHTML='';for(const[n,u]of chars){const b=document.createElement('button');b.textContent=n;b.disabled=n===curChar||loading;b.onclick=()=>{charMenu.style.display='none';loadChar(u,n).catch(e=>{loading=false;hud.textContent='錯誤 '+e.message})};charMenu.append(b)}}
 charBtn.onclick=()=>{const open=charMenu.style.display==='flex';renderMenu();charMenu.style.display=open?'none':'flex'};
+
+const actBtn=document.getElementById('actBtn'),actMenu=document.getElementById('actMenu');let actAction=null;
+async function playAct(name){if(!vrm||loading)return;const g=await loader.parseAsync(zip.get(name+'.vrma'),'');if(actAction)actAction.stop();actAction=mixer.clipAction(createVRMAnimationClip(g.userData.vrmAnimations[0],vrm));actAction.setLoop(THREE.LoopOnce);actAction.clampWhenFinished=true;actAction.weight=1;actAction.play();for(const k in actions)actions[k].weight=0;mixer.addEventListener('finished',e=>{if(e.action===actAction){actAction=null;actions.idle.weight=1}})}
+actBtn.onclick=()=>{const open=actMenu.style.display==='flex';if(!open&&!actMenu.children.length){for(const key of [...zip.keys()].sort()){const n=key.replace('.vrma','');const b=document.createElement('button');b.textContent=n;b.onclick=()=>{actMenu.style.display='none';playAct(n)};actMenu.append(b)}}actMenu.style.display=open?'none':'flex'};
 animate();
 </script></body></html>
