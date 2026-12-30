@@ -61,6 +61,6 @@ if(mixer)mixer.update(dt);if(vrm)vrm.update(dt);
 const p=vrm?vrm.scene.position:new THREE.Vector3();
 camera.position.lerp(new THREE.Vector3(p.x-Math.sin(camYaw)*4.2,2.3,p.z-Math.cos(camYaw)*4.2),Math.min(1,dt*4));
 camera.lookAt(p.x,1.1,p.z);renderer.render(scene,camera);drawMap();
-frames++;const now=performance.now();if(now-lastFps>1000){fps=frames;frames=0;lastFps=now;if(vrm)hud.textContent='方向鍵 / WASD 走路，Shift 跑步；九宮格走路，拖動轉鏡頭 · FPS '+fps}}
+frames++;const now=performance.now();if(now-lastFps>1000){fps=frames;frames=0;lastFps=now;if(vrm)hud.textContent='FPS '+fps+' · v115'}}
 animate();
 </script></body></html>
