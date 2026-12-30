@@ -29,8 +29,10 @@ let vrm,mixer,actions={},state='';
 async function clip(name){const g=await loader.parseAsync(zip.get(name+'.vrma'),'');return createVRMAnimationClip(g.userData.vrmAnimations[0],vrm)}
 let curChar='Shino',loading=false;
 async function loadChar(url,name){if(loading)return;loading=true;hud.textContent=name+' 載入中……0%';
-const res=await fetch(url),total={'model.vrm':14870776,'shibu.vrm':16851352,'shibu-dark.vrm':21043628,'fumiriya.vrm':19589760}[url]||0,rd=res.body.getReader();let got=0;const chunks=[];
-while(true){const{done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;if(total)hud.textContent=name+' 載入中……'+Math.min(100,Math.round(got/total*100))+'%'}
+let chunks=[],got=0;const total={'model.vrm':14870776,'shibu.vrm':16851352,'shibu-dark.vrm':21043628,'fumiriya.vrm':19589760}[url]||0;
+for(let attempt=0;;attempt++){try{chunks=[];got=0;const ac=new AbortController();const res=await fetch(url,{signal:ac.signal});const rd=res.body.getReader();let timer=setTimeout(()=>ac.abort(),15000);
+while(true){const{done,value}=await rd.read();clearTimeout(timer);if(done)break;chunks.push(value);got+=value.length;if(total)hud.textContent=name+' 載入中……'+Math.min(100,Math.round(got/total*100))+'%';timer=setTimeout(()=>ac.abort(),15000)}break}
+catch(e){if(attempt>=2)throw e;hud.textContent=name+' 載入中斷，重試 '+(attempt+1)+'/3……'}}
 const blobUrl=URL.createObjectURL(new Blob(chunks));const g=await loader.loadAsync(blobUrl);URL.revokeObjectURL(blobUrl);
 const pos=vrm?vrm.scene.position.clone():new THREE.Vector3();if(vrm)scene.remove(vrm.scene);
 vrm=g.userData.vrm;VRMUtils.rotateVRM0(vrm);vrm.scene.position.copy(pos);vrm.scene.rotation.y=heading+Math.PI;scene.add(vrm.scene);
@@ -68,7 +70,7 @@ if(mixer)mixer.update(dt);if(vrm)vrm.update(dt);
 const p=vrm?vrm.scene.position:new THREE.Vector3();
 camera.position.lerp(new THREE.Vector3(p.x-Math.sin(camYaw)*4.2,2.3,p.z-Math.cos(camYaw)*4.2),Math.min(1,dt*4));
 camera.lookAt(p.x,1.1,p.z);renderer.render(scene,camera);drawMap();
-frames++;const now=performance.now();if(now-lastFps>1000){fps=frames;frames=0;lastFps=now;if(vrm&&!loading)hud.textContent='FPS '+fps+' · v123'}}
+frames++;const now=performance.now();if(now-lastFps>1000){fps=frames;frames=0;lastFps=now;if(vrm&&!loading)hud.textContent='FPS '+fps+' · v124'}}
 
 const chars=[['Shino','model.vrm'],['Shibu','shibu.vrm'],['Shibu 暗黑','shibu-dark.vrm'],['Fumiriya','fumiriya.vrm']];
 const charBtn=document.getElementById('charBtn'),charMenu=document.getElementById('charMenu');
