@@ -70,7 +70,7 @@ if(mixer)mixer.update(dt);if(vrm)vrm.update(dt);
 if(vrm&&!jumpT0){const px=vrm.scene.position.x,pz=vrm.scene.position.z;let gy=0;const dx=px+20,dz=pz+16;if(Math.hypot(dx,dz)<4.35)gy=.72;else if(dx>4.2&&dx<11.1&&Math.abs(dz)<1.58)gy=(.48+Math.sin((dx/1.5-2.8)/4.6*Math.PI)*.28)*1.5;else if(dx>=11.1&&dx<13.8&&Math.abs(dz)<1.65)gy=.15;vrm.scene.position.y+=(gy-vrm.scene.position.y)*Math.min(1,dt*8)}if(vrm&&jumpT0){const jt=(performance.now()-jumpT0)/2600;vrm.scene.position.y=jt>=1?0:Math.sin(Math.PI*Math.min(1,jt))*.8;if(jt>=1)jumpT0=0}if(camTarget!==null){camYaw+=(camTarget-camYaw)*Math.min(1,dt*4);if(Math.abs(camTarget-camYaw)<.01){camYaw=camTarget;camTarget=null}}const p=vrm?vrm.scene.position:new THREE.Vector3();
 camera.position.lerp(new THREE.Vector3(p.x-Math.sin(camYaw)*4.2,2.3,p.z-Math.cos(camYaw)*4.2),Math.min(1,dt*4));
 camera.lookAt(p.x,1.1,p.z);renderer.render(scene,camera);drawMap();
-frames++;const now=performance.now();if(now-lastFps>1000){fps=frames;frames=0;lastFps=now;if(vrm&&!loading)hud.textContent='FPS '+fps+' · v132'}}
+frames++;const now=performance.now();if(now-lastFps>1000){fps=frames;frames=0;lastFps=now;if(vrm&&!loading)hud.textContent='FPS '+fps+' · v133'}}
 
 const chars=[['Shino','model.vrm'],['Shibu','shibu.vrm'],['Shibu 暗黑','shibu-dark.vrm'],['Fumiriya','fumiriya.vrm']];
 const charBtn=document.getElementById('charBtn'),charMenu=document.getElementById('charMenu');
@@ -87,7 +87,7 @@ let camTarget=null,jumpT0=0;
 function turnCam(to){let d=to-camYaw;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;camTarget=camYaw+d}
 document.getElementById('viewFront').onclick=()=>turnCam(heading+Math.PI);
 document.getElementById('viewBack').onclick=()=>turnCam(heading);
-const pavGroup=new THREE.Group();pavGroup.position.set(-20,0,-16);pavGroup.scale.setScalar(1.5);scene.add(pavGroup);
+(()=>{const pavGroup=new THREE.Group();pavGroup.position.set(-20,0,-16);pavGroup.scale.setScalar(1.5);scene.add(pavGroup);
   var M = {
     wood:     new THREE.MeshStandardMaterial({color:0x8a2f23, roughness:.65}),
     darkWood: new THREE.MeshStandardMaterial({color:0x5d1f18, roughness:.7}),
@@ -375,7 +375,7 @@ const pavGroup=new THREE.Group();pavGroup.position.set(-20,0,-16);pavGroup.scale
   /* 荷花原版六朵配置：位置 / 大小 / 開合 */
   makeLotus( 2.5,  3.2, 1.15, true);  makeLotus(-2.8,  2.5, 0.9,  true);
   makeLotus( 1.8, -3.5, 1.0,  true);  makeLotus(-1.5, -3.8, 0.8,  false);
-  makeLotus( 3.8,  0.5, 0.95, true);  makeLotus(-3.6, -1.2, 0.7,  false);
+  makeLotus( 3.8,  0.5, 0.95, true);  makeLotus(-3.6, -1.2, 0.7,  false);})();
 
 
 animate();
