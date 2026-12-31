@@ -54,7 +54,7 @@ curChar=name;loading=false;state='idle'}
 async function init(){await loadZip();await loadChar('model.vrm','Shino')}
 init().catch(e=>hud.textContent='錯誤 '+e.message);
 const keys={};addEventListener('contextmenu',e=>e.preventDefault());addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
-let joy={x:0,y:0},runMode=false;const pad=document.getElementById('pad');[['↖',1,-1],['↑',0,-1],['↗',-1,-1],['←',1,0],['走',0,0],['→',-1,0],['↙',1,1],['↓',0,1],['↘',-1,1]].forEach(([t,x,y])=>{const b=document.createElement('button');b.textContent=t;b.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});b.addEventListener('pointerdown',e=>{e.preventDefault();if(x===0&&y===0){runMode=!runMode;b.textContent=runMode?'跑':'走'}else joy={x:x*(runMode?1:.75),y:y*(runMode?1:.75)}});b.addEventListener('pointerup',()=>joy={x:0,y:0});b.addEventListener('pointerleave',()=>joy={x:0,y:0});pad.append(b)});
+let joy={x:0,y:0},runMode=false;const pad=document.getElementById('pad');[['↖',1,-1],['↑',0,-1],['↗',-1,-1],['←',1,0],['走',0,0],['→',-1,0],['↙',1,1],['↓',0,1],['↘',-1,1]].forEach(([t,x,y])=>{const b=document.createElement('button');b.textContent=t;b.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});b.addEventListener('pointerdown',e=>{e.preventDefault();if(x===0&&y===0){runMode=!runMode;b.textContent=runMode?'跑':'走'}else joy={x:x*(runMode?1:.75),y:y*(runMode?1:.75)}});b.addEventListener('pointerup',()=>joy={x:0,y:0});b.addEventListener('pointerleave',()=>joy={x:0,y:0});b.addEventListener('pointercancel',()=>joy={x:0,y:0});pad.append(b)});
 let heading=0,camYaw=0,dragId=null,dragX=0;addEventListener('pointerdown',e=>{if(!e.target.closest('#pad,#charBtn,#charMenu,#actBtn,#actMenu,#viewRow')){dragId=e.pointerId;dragX=e.clientX}});addEventListener('pointermove',e=>{if(e.pointerId===dragId){camYaw-=(e.clientX-dragX)*.008;dragX=e.clientX}});addEventListener('pointerup',()=>dragId=null);addEventListener('pointercancel',()=>dragId=null);let frames=0,lastFps=performance.now(),fps=0;const clock=new THREE.Clock();
 
 const mapC=document.getElementById('map').getContext('2d');
@@ -69,7 +69,7 @@ const sw=performance.now()/900;c.strokeStyle='rgba(120,255,170,.8)';c.beginPath(
 c.save();c.translate(75,75);c.rotate(-(heading-camYaw));c.fillStyle='#fff';c.beginPath();c.moveTo(0,-10);c.lineTo(6,7);c.lineTo(-6,7);c.closePath();c.fill();c.restore();
 c.restore()}
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);
-let x=(keys['arrowright']||keys['d']?1:0)-(keys['arrowleft']||keys['a']?1:0)+joy.x;
+let x=(keys['arrowleft']||keys['a']?1:0)-(keys['arrowright']||keys['d']?1:0)+joy.x;
 let z=(keys['arrowdown']||keys['s']?1:0)-(keys['arrowup']||keys['w']?1:0)+joy.y;
 const len=Math.hypot(x,z),moving=len>.15&&!actAction,run=keys['shift']||runMode;{const wx=Math.cos(camYaw)*x-Math.sin(camYaw)*z,wz=-Math.sin(camYaw)*x-Math.cos(camYaw)*z;x=wx;z=wz}
 if(vrm&&moving){const target=Math.atan2(x/len,z/len);let d=target-heading;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
@@ -82,7 +82,7 @@ if(mixer)mixer.update(dt);if(vrm)vrm.update(dt);
 if(vrm&&!jumpT0){const px=vrm.scene.position.x,pz=vrm.scene.position.z;let gy=0;const dx=px+20,dz=pz+16;const bh=(.48+Math.sin(Math.max(0,Math.min(1,(dx/1.5-2.8)/4.6))*Math.PI)*.28)*1.5+.14;if(Math.hypot(dx,dz)<4.35)gy=.86;else if(dx>4.2&&dx<11.6&&Math.abs(dz)<1.58)gy=bh;else if(dx>=11.6&&dx<14.2&&Math.abs(dz)<1.65)gy=.15+(bh-.15)*(14.2-dx)/2.6;const dy=gy-vrm.scene.position.y;vrm.scene.position.y+=Math.abs(dy)<.02?dy:dy*Math.min(1,dt*20)}if(vrm&&jumpT0){const jt=(performance.now()-jumpT0)/jumpDur;vrm.scene.position.y=jt>=1?jumpBase:jumpBase+Math.sin(Math.PI*Math.min(1,jt))*.8;if(jt>=1)jumpT0=0}if(camTarget!==null){camYaw+=(camTarget-camYaw)*Math.min(1,dt*4);if(Math.abs(camTarget-camYaw)<.01){camYaw=camTarget;camTarget=null}}const p=vrm?vrm.scene.position:new THREE.Vector3();
 camera.position.lerp(new THREE.Vector3(p.x-Math.sin(camYaw)*4.2,2.3,p.z-Math.cos(camYaw)*4.2),Math.min(1,dt*4));
 camera.lookAt(p.x,1.1,p.z);renderer.render(scene,camera);drawMap();
-frames++;const now=performance.now();if(now-lastFps>1000){fps=frames;frames=0;lastFps=now;if(vrm&&!loading)hud.textContent='FPS '+fps+' · v156'}}
+frames++;const now=performance.now();if(now-lastFps>1000){fps=frames;frames=0;lastFps=now;if(vrm&&!loading)hud.textContent='FPS '+fps+' · v157'}}
 
 const chars=[['Shino','model.vrm'],['Shibu','shibu.vrm'],['Shibu 暗黑','shibu-dark.vrm'],['Fumiriya','fumiriya.vrm']];
 const charBtn=document.getElementById('charBtn'),charMenu=document.getElementById('charMenu');
